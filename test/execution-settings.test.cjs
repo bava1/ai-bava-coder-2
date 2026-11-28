@@ -3,9 +3,9 @@ const fs = require('node:fs/promises');
 const { join, resolve } = require('node:path');
 const { test } = require('node:test');
 const { agentPresets, customRanges, defaultAgentSettings, executionLimits, parseAgentSettings } =
-  require('../dist/agent/execution-settings.cjs');
-const { desktopDefaults, StateStore } = require('../dist/state-store.cjs');
-const { nvidiaModels, selectNvidiaModel } = require('../dist/nvidia-provider.cjs');
+  require('../dist/backend/agent/execution/execution-settings.cjs');
+const { desktopDefaults, StateStore } = require('../dist/backend/storage/state-store.cjs');
+const { nvidiaModels, selectNvidiaModel } = require('../dist/backend/providers/nvidia-provider.cjs');
 
 for (const [profile, expected] of [
   ['quick', [30, 80, 300, 4096]], ['standard', [80, 200, 1800, 16384]], ['deep', [150, 400, 3600, 32768]],

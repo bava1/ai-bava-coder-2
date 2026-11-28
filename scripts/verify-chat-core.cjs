@@ -628,5 +628,5 @@ if (packaged) {
   runChecks(BrowserWindow.getAllWindows().find((window) => window.webContents.getURL() === 'app://desktop/index.html'));
 } else {
   global.fetch = mockFetch;
-  require('../dist/main.cjs');
+  require('../dist/backend/app/main.cjs');
 }

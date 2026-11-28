@@ -1,5 +1,5 @@
-import type { ApprovalApi } from '../approval-preload.cjs';
-import type { ApprovalDecision, Review } from '../agent/approval-manager.cjs';
+import type { ApprovalApi } from '../backend/app/preload/approval-preload.cjs';
+import type { ApprovalDecision, Review } from '../backend/agent/security/approval-manager.cjs';
 
 declare global { interface Window { approval: ApprovalApi; } }
 const element = (id: string) => document.getElementById('approval-' + id)!;

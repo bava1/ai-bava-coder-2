@@ -1,4 +1,4 @@
-import type { DesktopApi, ExecutionPhase } from '../desktop-api.cjs';
+import type { DesktopApi, ExecutionPhase } from '../shared/contracts/desktop-api.cjs';
 import { iconButton, setIcon } from './ui-controls.mjs';
 
 export function formatElapsed(ms: number): string {

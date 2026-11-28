@@ -5,13 +5,13 @@ const { randomUUID } = require('node:crypto');
 const { join } = require('node:path');
 const { tmpdir } = require('node:os');
 const { setTimeout: delay } = require('node:timers/promises');
-const { ChatLibraryStore } = require('../dist/chat-library.cjs');
-const { ProjectChat, serializeChat } = require('../dist/project-chat.cjs');
-const { ChatSession } = require('../dist/chat-session.cjs');
-const { ChatError } = require('../dist/llm-provider.cjs');
-const { NvidiaProvider, nvidiaModels } = require('../dist/nvidia-provider.cjs');
-const { executionLimits, defaultAgentSettings } = require('../dist/agent/execution-settings.cjs');
-const { AgentPartialResult } = require('../dist/agent/agent-core.cjs');
+const { ChatLibraryStore } = require('../dist/backend/chat/chat-library.cjs');
+const { ProjectChat, serializeChat } = require('../dist/backend/chat/project-chat.cjs');
+const { ChatSession } = require('../dist/backend/chat/chat-session.cjs');
+const { ChatError } = require('../dist/backend/providers/llm-provider.cjs');
+const { NvidiaProvider, nvidiaModels } = require('../dist/backend/providers/nvidia-provider.cjs');
+const { executionLimits, defaultAgentSettings } = require('../dist/backend/agent/execution/execution-settings.cjs');
+const { AgentPartialResult } = require('../dist/backend/agent/core/agent-core.cjs');
 
 const codec = {
   async isAsyncEncryptionAvailable() { return true; },

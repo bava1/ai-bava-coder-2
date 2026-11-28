@@ -90,7 +90,7 @@ function verifyUx({ archive, fixture, phase, shots, packaged = false }) {
   };
   if (packaged) {
     // Main already constructed the provider. Substitute only its HTTP transport in this test process.
-    const { NvidiaProvider } = require(join(archive, 'dist', 'nvidia-provider.cjs'));
+    const { NvidiaProvider } = require(join(archive, 'dist', 'backend', 'providers', 'nvidia-provider.cjs'));
     const streamTools = NvidiaProvider.prototype.streamTools;
     NvidiaProvider.prototype.streamTools = function(request) {
       this.request = mockRequest;

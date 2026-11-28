@@ -2,9 +2,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const { join, resolve } = require('node:path');
 const { test } = require('node:test');
-const { WorkspaceRoot, workspaceParts } = require('../dist/agent/workspace-security.cjs');
-const { createWorkspaceReader, createWorkspaceTools, workspaceLimits } = require('../dist/agent/workspace-tools.cjs');
-const { browseWorkspace } = require('../dist/workspace-explorer.cjs');
+const { WorkspaceRoot, workspaceParts } = require('../dist/backend/agent/security/workspace-security.cjs');
+const { createWorkspaceReader, createWorkspaceTools, workspaceLimits } = require('../dist/backend/agent/execution/workspace-tools.cjs');
+const { browseWorkspace } = require('../dist/backend/workspace/workspace-explorer.cjs');
 
 const signal = new AbortController().signal;
 

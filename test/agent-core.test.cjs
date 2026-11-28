@@ -1,11 +1,11 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { setTimeout: delay } = require('node:timers/promises');
-const { AgentCore, AgentPartialResult, agentLimits, createCodingRole, taskRequirements } = require('../dist/agent/agent-core.cjs');
-const { ToolRegistry } = require('../dist/agent/tool-registry.cjs');
-const { ChatSession } = require('../dist/chat-session.cjs');
-const { ChatError } = require('../dist/llm-provider.cjs');
-const { nvidiaModels } = require('../dist/nvidia-provider.cjs');
+const { AgentCore, AgentPartialResult, agentLimits, createCodingRole, taskRequirements } = require('../dist/backend/agent/core/agent-core.cjs');
+const { ToolRegistry } = require('../dist/backend/agent/core/tool-registry.cjs');
+const { ChatSession } = require('../dist/backend/chat/chat-session.cjs');
+const { ChatError } = require('../dist/backend/providers/llm-provider.cjs');
+const { nvidiaModels } = require('../dist/backend/providers/nvidia-provider.cjs');
 
 const call = (name = 'list_directory', id = 'call_a') => ({ id, type: 'function', function: { name, arguments: '{}' } });
 const definition = { type: 'function', function: { name: 'list_directory', description: 'read', parameters: {} } };

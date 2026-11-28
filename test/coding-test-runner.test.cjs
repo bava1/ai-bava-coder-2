@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const { test } = require('node:test');
 const { resolve, join } = require('node:path');
-const { runNodeTests } = require('../dist/agent/coding-process.cjs');
+const { runNodeTests } = require('../dist/backend/agent/coding/coding-process.cjs');
 
 const winTest = (name, execute) => test(name, { skip: process.platform !== 'win32' || process.arch !== 'x64' }, execute);
 async function fixture(t, script) {

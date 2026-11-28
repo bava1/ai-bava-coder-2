@@ -3,8 +3,8 @@ const { mkdir, mkdtemp, readFile, rename, rm, writeFile } = require('node:fs/pro
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test } = require('node:test');
-const { parseSettings, StateStore } = require('../dist/state-store.cjs');
-const { checkDirectory } = require('../dist/workspace.cjs');
+const { parseSettings, StateStore } = require('../dist/backend/storage/state-store.cjs');
+const { checkDirectory } = require('../dist/backend/workspace/workspace.cjs');
 
 const preferences = { compactLayout: true, sendWithEnter: false };
 

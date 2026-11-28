@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { setTimeout } = require('node:timers/promises');
-const { NvidiaProvider, nvidiaEndpoint, nvidiaModels, isNvidiaModel } = require('../dist/nvidia-provider.cjs');
+const { NvidiaProvider, nvidiaEndpoint, nvidiaModels, isNvidiaModel } = require('../dist/backend/providers/nvidia-provider.cjs');
 
 const messages = [{ role: 'system', content: 'Test instructions' }, { role: 'user', content: 'Hello' }];
 const fakeKey = 'mock-key-for-automated-tests';

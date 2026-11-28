@@ -1,5 +1,5 @@
-import type { DesktopApi } from '../desktop-api.cjs';
-import type { PanelWidths } from '../window-state.cjs';
+import type { DesktopApi } from '../shared/contracts/desktop-api.cjs';
+import type { PanelWidths } from '../backend/app/window-state.cjs';
 
 const actions = {
   open: { label: 'Open Workspace', key: 'Ctrl+O' },

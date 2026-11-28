@@ -1,9 +1,9 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { prepareChanges, contentHash } = require('../dist/agent/change-proposals.cjs');
-const { ApprovalManager } = require('../dist/agent/approval-manager.cjs');
-const { ToolRegistry } = require('../dist/agent/tool-registry.cjs');
-const { approvalDetails } = require('../dist/approval-history.cjs');
+const { prepareChanges, contentHash } = require('../dist/backend/agent/coding/change-proposals.cjs');
+const { ApprovalManager } = require('../dist/backend/agent/security/approval-manager.cjs');
+const { ToolRegistry } = require('../dist/backend/agent/core/tool-registry.cjs');
+const { approvalDetails } = require('../dist/backend/approval/approval-history.cjs');
 
 const signal = new AbortController().signal;
 const propose = (changes, root) => prepareChanges(JSON.stringify({ description: 'Fix sample', changes }), root, signal);

@@ -4,7 +4,7 @@ const { mkdtemp, rm, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const JSZip = require('jszip');
-const { attachmentPartBytes, imageAttachment, readAttachment, splitAttachment } = require('../dist/chat-attachments.cjs');
+const { attachmentPartBytes, imageAttachment, readAttachment, splitAttachment } = require('../dist/backend/chat/chat-attachments.cjs');
 
 async function file(t, name, data) {
   const root = await mkdtemp(join(tmpdir(), 'bava-attach-'));

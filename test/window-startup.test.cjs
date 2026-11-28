@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { test } = require('node:test');
-const { loadInitialPage } = require('../dist/window-startup.cjs');
+const { loadInitialPage } = require('../dist/backend/app/window-startup.cjs');
 
 const page = 'app://desktop/index.html';
 

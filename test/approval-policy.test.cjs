@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { ApprovalManager } = require('../dist/agent/approval-manager.cjs');
-const { ApprovalPolicyManager, defaultApprovalSettings, parseApprovalSettings } = require('../dist/agent/approval-policy.cjs');
+const { ApprovalManager } = require('../dist/backend/agent/security/approval-manager.cjs');
+const { ApprovalPolicyManager, defaultApprovalSettings, parseApprovalSettings } = require('../dist/backend/agent/security/approval-policy.cjs');
 
 const workspace = 'D:\\mock-workspace';
 const identity = 'workspace-identity';

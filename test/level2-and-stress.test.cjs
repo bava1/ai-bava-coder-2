@@ -2,18 +2,18 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const fs = require('node:fs/promises');
 const { join } = require('node:path');
-const { AgentCore } = require('../dist/agent/agent-core.cjs');
-const { ApprovalManager } = require('../dist/agent/approval-manager.cjs');
-const { diffFile } = require('../dist/agent/change-proposals.cjs');
-const { CodingJournal } = require('../dist/agent/coding-journal.cjs');
-const { CodingManager } = require('../dist/agent/coding-manager.cjs');
-const { compactContext } = require('../dist/agent/context-compaction.cjs');
-const { createWorkspaceTools, supportsText } = require('../dist/agent/workspace-tools.cjs');
-const { uvicornExample } = require('../dist/agent/development-command.cjs');
-const { ManagedServers } = require('../dist/agent/managed-servers.cjs');
-const { ToolRegistry } = require('../dist/agent/tool-registry.cjs');
-const { WorkspaceRoot } = require('../dist/agent/workspace-security.cjs');
-const { installCommandTool } = require('../dist/agent/workspace-command.cjs');
+const { AgentCore } = require('../dist/backend/agent/core/agent-core.cjs');
+const { ApprovalManager } = require('../dist/backend/agent/security/approval-manager.cjs');
+const { diffFile } = require('../dist/backend/agent/coding/change-proposals.cjs');
+const { CodingJournal } = require('../dist/backend/agent/coding/coding-journal.cjs');
+const { CodingManager } = require('../dist/backend/agent/coding/coding-manager.cjs');
+const { compactContext } = require('../dist/backend/agent/core/context-compaction.cjs');
+const { createWorkspaceTools, supportsText } = require('../dist/backend/agent/execution/workspace-tools.cjs');
+const { uvicornExample } = require('../dist/backend/agent/execution/development-command.cjs');
+const { ManagedServers } = require('../dist/backend/agent/execution/managed-servers.cjs');
+const { ToolRegistry } = require('../dist/backend/agent/core/tool-registry.cjs');
+const { WorkspaceRoot } = require('../dist/backend/agent/security/workspace-security.cjs');
+const { installCommandTool } = require('../dist/backend/agent/execution/workspace-command.cjs');
 
 test('compactContext sleeps below limit and shrinks older tool payloads above limit', () => {
   const measure = (value) => Buffer.byteLength(JSON.stringify(value));
@@ -332,7 +332,7 @@ test('PowerShell diagnostic commands mentioning pytest are not marked as test su
 });
 
 test('node --test keeps file arguments, failed suites are not cached, inline node -e is preserved, and safe .npmrc is allowed', async () => {
-  const { visiblePart } = require('../dist/agent/workspace-security.cjs');
+  const { visiblePart } = require('../dist/backend/agent/security/workspace-security.cjs');
   assert.equal(visiblePart('.npmrc'), true);
   assert.equal(supportsText('frontend/.npmrc'), true);
 

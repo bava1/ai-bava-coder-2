@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const { mkdir, mkdtemp, readFile, rm } = require('node:fs/promises');
 const { EventEmitter } = require('node:events');
 const { join, resolve } = require('node:path');
-const { parsePanelWidths, restoreBounds, WindowState } = require('../dist/window-state.cjs');
+const { parsePanelWidths, restoreBounds, WindowState } = require('../dist/backend/app/window-state.cjs');
 
 test('restores a window on the overlapping display and centers an off-screen window', () => {
   const primary = { x: 0, y: 0, width: 1280, height: 800 };

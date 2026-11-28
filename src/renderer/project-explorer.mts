@@ -1,4 +1,4 @@
-import type { DesktopApi, WorkspaceState } from '../desktop-api.cjs';
+import type { DesktopApi, WorkspaceState } from '../shared/contracts/desktop-api.cjs';
 
 export function setupProjectExplorer(desktop: DesktopApi): (state: WorkspaceState) => void {
   const tree = document.querySelector<HTMLElement>('#project-tree')!;

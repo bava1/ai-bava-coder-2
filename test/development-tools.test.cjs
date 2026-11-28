@@ -5,11 +5,11 @@ const { join, resolve } = require('node:path');
 const { createServer } = require('node:net');
 const { createServer: httpServer } = require('node:http');
 const { setTimeout: delay } = require('node:timers/promises');
-const { WorkspaceRoot } = require('../dist/agent/workspace-security.cjs');
-const { ToolRegistry } = require('../dist/agent/tool-registry.cjs');
-const { installCommandTool } = require('../dist/agent/workspace-command.cjs');
-const { ManagedServers } = require('../dist/agent/managed-servers.cjs');
-const { AgentCore, AgentPartialResult } = require('../dist/agent/agent-core.cjs');
+const { WorkspaceRoot } = require('../dist/backend/agent/security/workspace-security.cjs');
+const { ToolRegistry } = require('../dist/backend/agent/core/tool-registry.cjs');
+const { installCommandTool } = require('../dist/backend/agent/execution/workspace-command.cjs');
+const { ManagedServers } = require('../dist/backend/agent/execution/managed-servers.cjs');
+const { AgentCore, AgentPartialResult } = require('../dist/backend/agent/core/agent-core.cjs');
 
 const uvicorn = {
   command: 'python', args: ['-m', 'uvicorn', 'bava_grab.main:app', '--app-dir', 'src', '--host', '127.0.0.1', '--port', '8765'],
