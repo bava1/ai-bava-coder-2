@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI-Bava-Coder-2</title>
+  <link rel="stylesheet" href="highlight.css" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="highlight-light.css" media="(prefers-color-scheme: light)">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="highlight.min.js"></script>
+  <script type="module" src="index.mjs"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">&gt;_</span>
+      <h1>AI-Bava-Coder-2</h1>
+      <span id="app-version" class="app-version"></span>
+    </div>
+    <div class="header-actions">
+      <button id="toggle-theme" class="icon-button" type="button" data-icon="sun" data-tooltip="Switch to Light" aria-label="Switch to Light"></button>
+      <button id="open-settings" class="icon-button" type="button" data-icon="settings" data-tooltip="Application Settings" aria-label="Application Settings"></button>
+    </div>
+  </header>
+
+  <main class="workbench">
+    <aside class="workspace panel" aria-labelledby="workspace-title">
+      <div class="panel-heading workspace-heading">
+        <div class="workspace-details">
+          <h2 id="workspace-title"><button id="workspace-picker" type="button" aria-haspopup="menu" aria-expanded="false"><span id="workspace-name">General Chats</span><span aria-hidden="true">⌄</span></button></h2>
+          <span id="workspace-path" class="workspace-path"></span>
+        </div>
+        <button id="open-folder" class="icon-button" type="button" data-icon="folder" data-tooltip="Open Folder" aria-label="Open Folder"></button>
+      </div>
+      <div class="workspace-content">
+        <p id="workspace-notice" class="feedback" role="status"></p>
+        <nav class="workspace-tabs" aria-label="Workspace views">
+          <button id="view-files" class="button button-quiet" type="button" aria-pressed="true">Files</button>
+          <button id="view-chats" class="button button-quiet" type="button" aria-pressed="false">Chats</button>
+          <button id="new-chat" class="icon-button" type="button" data-icon="add" data-tooltip="New Chat" aria-label="New Chat"></button>
+        </nav>
+        <section id="project-files-panel" class="project-files" aria-labelledby="files-title">
+          <h3 id="files-title">Project Files</h3>
+          <button id="refresh-project-files" type="button" class="button button-quiet" hidden>Refresh</button>
+          <button id="open-coding-history" type="button" class="button button-quiet" hidden>History &amp; Undo</button>
+          <div id="project-tree" class="project-tree"></div>
+        </section>
+        <section id="project-chats-panel" class="project-chats" aria-label="Project Chats" hidden>
+          <label class="visually-hidden" for="chat-search">Search chats and messages</label>
+          <input type="search" id="chat-search" placeholder="Search chats and messages" maxlength="200">
+          <div id="project-chats-list"></div>
+        </section>
+      </div>
+    </aside>
+    <div class="panel-divider" data-panel="workspace" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize Workspace" aria-valuemin="152" aria-valuemax="560"></div>
+
+    <section class="chat panel" aria-labelledby="chat-title">
+      <div id="chat-header" class="panel-heading"><h2 id="chat-title">Agent Chat</h2><span id="chat-mode-badge" class="badge">Demo</span>
+        <button id="focus-approval" class="button button-quiet" type="button" hidden>Review approval</button>
+        <button id="chat-menu" class="icon-button" type="button" data-icon="more" data-tooltip="Chat actions" aria-label="Chat actions" aria-haspopup="menu" aria-expanded="false"></button>
+      </div>
+      <div class="chat-transcript">
+        <div id="messages" class="messages" role="log" aria-label="Chat history" tabindex="-1">
+          <div id="chat-empty" class="chat-empty">
+            <div class="empty-mark" aria-hidden="true">&gt;_</div>
+            <h3>Start a conversation</h3>
+            <p id="chat-empty-hint">Send a message to try the chat. Demo replies are generated locally.</p>
+          </div>
+        </div>
+        <button id="latest-message" class="icon-button jump-latest" type="button" data-icon="down" data-tooltip="Scroll to latest message" aria-label="Scroll to latest message" hidden></button>
+      </div>
+      <form id="composer" class="composer">
+        <div class="composer-box">
+          <p id="chat-notice" class="feedback" role="status"></p>
+          <label class="visually-hidden" for="message-input">Message</label>
+          <textarea id="message-input" placeholder="Write a message…" rows="3" aria-describedby="chat-notice"></textarea>
+          <div id="draft-attachments" class="attachment-strip" aria-label="Draft attachments" hidden></div>
+          <div class="composer-footer">
+            <div class="composer-start">
+              <button id="attach-files" class="icon-button" type="button" data-icon="add" data-tooltip="Add attachments" aria-label="Add attachments" aria-haspopup="menu" aria-expanded="false"></button>
+              <div class="model-indicator">
+              <span class="model-symbol" aria-hidden="true">◈</span>
+              <strong id="active-model">Demo</strong>
+              </div>
+            </div>
+            <div class="chat-actions">
+              <label class="visually-hidden" for="chat-run-mode">Chat mode</label>
+              <select id="chat-run-mode" title="Chat mode">
+                <option value="demo">Demo</option><option value="chat">AI Chat</option>
+                <option value="inspect">Inspect Workspace</option><option value="coding">Coding Agent</option>
+              </select>
+              <button id="clear-input" class="icon-button" type="button" data-icon="clear" data-tooltip="Clear Input" aria-label="Clear Input"></button>
+              <button id="approval-indicator" class="icon-button approval-indicator" type="button" data-icon="settings" data-tooltip="Approval settings — Manual" aria-label="Approval settings — Manual"></button>
+              <button id="stop-generation" class="button button-secondary" type="button" hidden>Stop</button>
+              <button id="send-message" class="button button-primary" type="submit" disabled>Send <span class="button-glyph" data-icon="up" aria-hidden="true"></span></button>
+            </div>
+          </div>
+        </div>
+      </form>
+    </section>
+    <div class="panel-divider" data-panel="activity" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize Agent Activity" aria-valuemin="182" aria-valuemax="560"></div>
+
+    <aside class="activity panel" aria-labelledby="activity-title">
+      <div class="panel-heading"><h2 id="activity-title">Agent Activity</h2>
+        <button id="copy-activity" type="button" class="icon-button" data-icon="copy" data-tooltip="Copy Diagnostics" aria-label="Copy Diagnostics"></button>
+        <button id="stop-servers" type="button" class="button button-quiet" title="Stop all development servers started by this application" disabled>Stop servers</button>
+      </div>
+      <div class="activity-content">
+        <div class="agent-state"><span class="status-dot"></span><span id="agent-state">Ready</span></div>
+        <section id="agent-usage" class="agent-usage" aria-label="Agent resource usage" hidden>
+          <div class="usage-heading"><h3>Resource usage</h3><span id="usage-profile"></span></div>
+          <dl>
+            <div><dt id="usage-steps-label">Steps</dt><dd id="usage-steps"></dd><progress id="usage-steps-meter" aria-labelledby="usage-steps-label"></progress></div>
+            <div><dt id="usage-calls-label">Tool calls</dt><dd id="usage-calls"></dd><progress id="usage-calls-meter" aria-labelledby="usage-calls-label"></progress></div>
+            <div><dt id="usage-time-label">Time</dt><dd id="usage-time"></dd><progress id="usage-time-meter" aria-labelledby="usage-time-label"></progress></div>
+            <div><dt id="usage-read-label">File reading</dt><dd id="usage-read"></dd><progress id="usage-read-meter" aria-labelledby="usage-read-label"></progress></div>
+          </dl>
+        </section>
+        <details id="test-run-output" hidden>
+          <summary id="test-run-summary">Test output</summary>
+          <pre id="test-run-text"></pre>
+        </details>
+        <p id="copy-activity-status" class="feedback" role="status"></p>
+        <ol id="events" class="events" aria-label="Agent activity" aria-live="polite"></ol>
+        <section class="tool-calls" aria-labelledby="tools-title">
+          <h3 id="tools-title">Tool Calls</h3>
+          <p>Workspace inspection can list, search and read project files.</p>
+        </section>
+      </div>
+    </aside>
+  </main>
+
+  <dialog id="context-source-dialog" aria-labelledby="context-source-title">
+    <form method="dialog" class="chat-dialog">
+      <header><h2 id="context-source-title">Context source</h2><button class="icon-button icon-small" data-icon="clear" data-tooltip="Close" aria-label="Close" value="cancel"></button></header>
+      <pre id="context-source-text"></pre>
+      <button id="context-source-open" class="button button-quiet" type="button" hidden>Open source chat</button>
+    </form>
+  </dialog>
+  <dialog id="chat-rename-dialog" aria-labelledby="chat-rename-title">
+    <form method="dialog" class="chat-dialog">
+      <header><h2 id="chat-rename-title">Rename chat</h2></header>
+      <label>Chat name <input id="chat-rename-value" maxlength="160" required autofocus></label>
+      <footer class="dialog-actions">
+        <button class="button button-quiet" value="cancel" formnovalidate>Cancel</button>
+        <button class="button button-primary" value="save">Save</button>
+      </footer>
+    </form>
+  </dialog>
+  <dialog id="app-confirmation" aria-labelledby="confirmation-title" aria-describedby="confirmation-message confirmation-detail">
+    <form method="dialog" class="chat-dialog">
+      <header><h2 id="confirmation-title"></h2></header>
+      <p id="confirmation-message"></p>
+      <p id="confirmation-detail" class="dialog-detail"></p>
+      <footer class="dialog-actions">
+        <button class="button button-quiet" value="cancel" autofocus>Cancel</button>
+        <button class="button button-danger" value="confirm"></button>
+      </footer>
+    </form>
+  </dialog>
+  <dialog id="attachment-preview-dialog">
+    <form method="dialog" class="chat-dialog">
+      <header><h2 id="attachment-preview-title">Attachment</h2><button class="button button-quiet" value="cancel">Close</button></header>
+      <div id="attachment-preview-content"></div>
+      <label id="attachment-part-label" hidden>Preview part <select id="attachment-preview-part"></select></label>
+      <button id="use-attachment-part" class="button button-primary" type="button" hidden>Use this part</button>
+    </form>
+  </dialog>
+
+  <footer class="status-bar" aria-label="Application status">
+    <span id="status-workspace" class="status-workspace">No Workspace</span>
+    <span id="status-mode" class="status-mode">Demo</span>
+    <span class="status-app"><span class="status-dot"></span><span id="app-state" role="status">Starting…</span></span>
+  </footer>
+
+
+  <dialog id="coding-history" class="code-dialog" aria-labelledby="coding-history-title">
+    <header><h2 id="coding-history-title">Coding History</h2><button id="close-coding-history" class="button button-quiet" type="button">Close</button></header>
+    <div id="coding-history-entries" class="review-files"></div>
+    <p id="coding-history-status" role="status" class="feedback"></p>
+    <button id="undo-coding-changes" class="button button-secondary" type="button">Review Undo</button>
+  </dialog>
+
+  <dialog id="project-preview" class="code-dialog" aria-labelledby="project-preview-title">
+    <header><h2 id="project-preview-title">File preview</h2><button id="close-project-preview" class="button button-quiet" type="button">Close</button></header>
+    <pre id="project-preview-content"></pre>
+    <button id="project-preview-next" class="button button-quiet" type="button" hidden>Next lines</button>
+  </dialog>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form id="settings-form" novalidate>
+      <header class="settings-heading">
+        <h2 id="settings-title">Settings</h2>
+        <button id="close-settings" class="button button-quiet" type="button" aria-label="Close settings">×</button>
+      </header>
+      <div class="settings-layout">
+        <nav class="settings-nav" aria-label="Settings categories">
+          <button type="button" aria-controls="settings-general"><span aria-hidden="true">⚙</span>General</button>
+          <button type="button" aria-controls="settings-appearance"><span aria-hidden="true">◐</span>Appearance</button>
+          <button type="button" aria-controls="settings-providers"><span aria-hidden="true">◈</span>AI Providers</button>
+          <button type="button" aria-controls="settings-agent"><span aria-hidden="true">☷</span>Agent &amp; Limits</button>
+          <button type="button" aria-controls="settings-workspace"><span aria-hidden="true">▱</span>Workspace</button>
+          <button type="button" aria-controls="settings-project-memory"><span aria-hidden="true">▧</span>Project Memory</button>
+          <button type="button" aria-controls="settings-tools"><span aria-hidden="true">⊞</span>Tools &amp; Execution</button>
+          <button type="button" aria-controls="settings-security"><span aria-hidden="true">◇</span>Security</button>
+          <button type="button" aria-controls="settings-history"><span aria-hidden="true">▤</span>History &amp; Storage</button>
+          <button type="button" aria-controls="settings-shortcuts"><span aria-hidden="true">⌨</span>Keyboard Shortcuts</button>
+          <button type="button" aria-controls="settings-about"><span aria-hidden="true">ⓘ</span>About</button>
+        </nav>
+        <div class="settings-content">
+          <section id="settings-general" class="settings-section" aria-labelledby="heading-general">
+            <h3 id="heading-general">General</h3>
+            <p>Choose how you send messages.</p>
+            <label class="setting">
+              <span><strong>Send with Enter</strong><small>Enter sends and Shift+Enter inserts a new line. When off, Ctrl+Enter sends and Enter inserts a new line.</small></span>
+              <input id="send-with-enter" type="checkbox">
+            </label>
+          </section>
+          <section id="settings-appearance" class="settings-section" aria-labelledby="heading-appearance" hidden>
+            <h3 id="heading-appearance">Appearance</h3>
+            <label>Theme <select id="appearance-theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></label>
+            <p>Adjust spacing in the workbench.</p>
+            <label class="setting">
+              <span><strong>Compact layout</strong><small>Reduce spacing in chat and activity.</small></span>
+              <input id="compact-layout" type="checkbox">
+            </label>
+            <dl class="setting-facts"><div><dt>Theme</dt><dd>Dark</dd></div></dl>
+          </section>
+          <section id="settings-providers" class="settings-section" aria-labelledby="heading-providers" hidden>
+            <h3 id="heading-providers">AI Providers</h3>
+            <p>Configure OpenAI-compatible AI providers and choose a model for AI Chat and Workspace analysis.</p>
+            <div class="settings-fields">
+              <div class="model-filter-row">
+                <label>Provider<select id="model-provider-filter">
+                  <option value="all">All providers</option>
+                </select></label>
+                <label>Search<input id="model-filter" type="search" placeholder="Filter by name (e.g. gemini, ernie, free)..."></label>
+              </div>
+              <div class="model-filter-bar">
+                <label class="model-checkbox"><input id="model-free-only" type="checkbox"> Free models only</label>
+                <span id="model-count" class="model-count"></span>
+              </div>
+              <div id="model-list" class="model-list" role="listbox" aria-label="AI Chat model"></div>
+            </div>
+            <dl class="setting-facts">
+              <div><dt>Selected chat model</dt><dd id="settings-selected-model"></dd></div>
+              <div><dt>Workspace agent model</dt><dd id="settings-agent-model"></dd></div>
+            </dl>
+            <p>AI Chat sends messages and recent chat history to the selected provider. Inspect Workspace and Coding Agent also send selected Workspace excerpts.</p>
+            <div class="key-settings">
+              <div class="provider-key-header">
+                <label class="provider-select-label">Provider &amp; API key
+                  <select id="provider-key-select"></select>
+                </label>
+                <div class="provider-manage-actions">
+                  <button id="toggle-add-provider" class="button button-secondary" type="button">+ Add Provider</button>
+                  <button id="remove-provider" class="button button-quiet" type="button">Remove</button>
+                </div>
+              </div>
+              <div id="add-provider-panel" class="add-provider-panel" hidden>
+                <div class="add-provider-grid">
+                  <label>Preset
+                    <select id="add-provider-preset"></select>
+                  </label>
+                  <label>Provider name
+                    <input id="add-provider-name" type="text" maxlength="40" placeholder="e.g. Google Gemini">
+                  </label>
+                </div>
+                <label>Base URL (HTTPS OpenAI-compatible)
+                  <input id="add-provider-url" type="url" maxlength="300" placeholder="https://generativelanguage.googleapis.com/v1beta/openai">
+                </label>
+                <p class="provider-url-hint">Presets prefill the Base URL. Endpoints use <code>/chat/completions</code> and <code>/models</code>.</p>
+                <div class="key-actions">
+                  <button id="save-provider" class="button button-primary" type="button">Add Provider</button>
+                  <button id="cancel-add-provider" class="button button-quiet" type="button">Cancel</button>
+                </div>
+              </div>
+              <p id="selected-provider-url" class="provider-endpoint-meta"></p>
+              <p id="provider-key-status" role="status"></p>
+              <div class="key-actions">
+                <button id="replace-provider-key" class="button button-secondary" type="button">Enter API key</button>
+                <button id="test-provider-key" class="button button-secondary" type="button">Test &amp; Load Models</button>
+                <button id="remove-provider-key" class="button button-quiet" type="button">Remove API key</button>
+              </div>
+              <p>Provider and key changes take effect immediately and remain in effect if you cancel Settings.</p>
+            </div>
+          </section>
+          <section id="settings-agent" class="settings-section" aria-labelledby="heading-agent" hidden>
+            <h3 id="heading-agent">Agent &amp; Limits</h3>
+            <p>Configure execution for Inspect Workspace and Coding Agent.</p>
+            <div class="settings-fields">
+              <label>Execution profile<select id="agent-profile" aria-describedby="agent-profile-description">
+                <option value="quick">Quick</option><option value="standard">Standard</option>
+                <option value="deep">Deep</option><option value="custom">Custom</option>
+              </select></label>
+              <p id="agent-profile-description"></p>
+              <div class="limit-fields">
+                <label>Maximum agent steps<input id="agent-steps" type="number" step="1"></label>
+                <label>Maximum tool calls<input id="agent-calls" type="number" step="1"></label>
+                <label>Execution timeout (sec)<input id="agent-timeout" type="number" step="1"></label>
+                <label>Total file reading (KiB)<input id="agent-read" type="number" step="1"></label>
+              </div>
+            </div>
+            <p>Higher limits may increase API usage and execution time. New settings apply to the next run.</p>
+          </section>
+          <section id="settings-workspace" class="settings-section" aria-labelledby="heading-workspace" hidden>
+            <h3 id="heading-workspace">Workspace</h3>
+            <p>Browse one project on a local NTFS drive.</p>
+            <dl class="setting-facts">
+              <div><dt>Current Workspace</dt><dd id="settings-workspace-path"></dd></div>
+              <div><dt>File preview</dt><dd>Supported UTF-8 text files</dd></div>
+              <div><dt>Project Explorer</dt><dd id="settings-directory-limit"></dd></div>
+              <div><dt>Read limit per file</dt><dd id="settings-file-limit"></dd></div>
+              <div><dt>Reading budget per agent run</dt><dd id="settings-run-read"></dd></div>
+              <div><dt>Workspace boundary protection</dt><dd>Always on</dd></div>
+            </dl>
+          </section>
+          <section id="settings-project-memory" class="settings-section" aria-labelledby="heading-project-memory" hidden>
+            <h3 id="heading-project-memory">Project Memory</h3>
+            <p id="project-memory-unavailable">Open a Workspace to view and edit its project memory.</p>
+            <div id="project-memory-content" hidden>
+              <strong id="project-memory-name"></strong>
+              <p class="workspace-path" id="project-memory-path"></p>
+              <p id="project-memory-warning" class="feedback" role="status" hidden>Project files changed since the last review of this memory.</p>
+              <label class="setting-check"><input id="use-project-history" type="checkbox"> Use relevant messages from other chats</label>
+              <div class="project-memory-fields">
+                <label>Purpose <textarea name="purpose" rows="2" maxlength="2500"></textarea></label>
+                <label>Architecture <textarea name="architecture" rows="2" maxlength="2500"></textarea></label>
+                <label>Technology stack <textarea name="stack" rows="2" maxlength="2500"></textarea></label>
+                <label>Decisions <textarea name="decisions" rows="2" maxlength="2500"></textarea></label>
+                <label>Current state <textarea name="status" rows="2" maxlength="2500"></textarea></label>
+                <label>Known issues <textarea name="issues" rows="2" maxlength="2500"></textarea></label>
+                <label>Next tasks <textarea name="next" rows="2" maxlength="2500"></textarea></label>
+              </div>
+            </div>
+          </section>
+          <section id="settings-tools" class="settings-section" aria-labelledby="heading-tools" hidden>
+            <h3 id="heading-tools">Tools &amp; Execution</h3>
+            <p>Available Workspace tools and test execution limits.</p>
+            <ul class="tool-list">
+              <li>List Directory</li><li>Read File</li><li>Search Files</li><li>Search Text</li><li>File Editing</li><li>Node.js Test Runner</li>
+            </ul>
+            <dl class="setting-facts">
+              <div><dt>Test command</dt><dd>Built-in Node.js, <code>--test --test-concurrency=2</code></dd></div>
+              <div><dt>Test timeout</dt><dd id="settings-test-timeout"></dd></div>
+              <div><dt>Output per stream</dt><dd id="settings-test-output"></dd></div>
+              <div><dt>Windows Job Object</dt><dd id="settings-test-job"></dd></div>
+              <div><dt>Approval for test execution</dt><dd>Required</dd></div>
+            </dl>
+          </section>
+          <section id="settings-security" class="settings-section" aria-labelledby="heading-security" hidden>
+            <h3 id="heading-security">Security</h3>
+            <p>Workspace and execution protections are always enabled.</p>
+            <div class="settings-fields">
+              <label>Approval Policy<select id="approval-policy" aria-describedby="approval-policy-description">
+                <option value="manual">Manual Approval</option><option value="session">Session Approval</option>
+                <option value="auto">Auto Approval</option><option value="full">Full Access</option>
+              </select></label>
+              <p id="approval-policy-description"></p>
+              <fieldset id="automatic-permissions" hidden>
+                <legend>Automatic Permissions</legend>
+                <label><input id="automatic-create" type="checkbox"> Create Files</label>
+                <label><input id="automatic-modify" type="checkbox"> Modify Files</label>
+                <label><input id="automatic-commands" type="checkbox"> Run Commands</label>
+                <label><input id="automatic-tests" type="checkbox"> Run Tests</label>
+                <label><input id="automatic-undo" type="checkbox"> Undo Changes</label>
+              </fieldset>
+            </div>
+            <p id="approval-status" role="status"></p>
+            <button id="revoke-approval" class="button button-secondary" type="button">Revoke Session Permissions</button>
+            <ul class="tool-list">
+              <li>File changes, tests, and Undo are governed separately by the active policy.</li>
+              <li>Workspace paths are validated and command execution is restricted.</li>
+              <li>API keys are protected with Windows DPAPI.</li>
+            </ul>
+            <p><strong>Test execution is not sandboxed.</strong> Project tests run with your Windows account permissions. Selected Workspace excerpts can be sent to NVIDIA.</p>
+          </section>
+          <section id="settings-history" class="settings-section" aria-labelledby="heading-history" hidden>
+            <h3 id="heading-history">History &amp; Storage</h3>
+            <p>Coding History and Undo / Recovery data are stored locally in an encrypted journal.</p>
+            <dl class="setting-facts">
+              <div><dt>Maximum saved sessions</dt><dd id="settings-history-sessions"></dd></div>
+              <div><dt>Journal size limit</dt><dd id="settings-history-size"></dd></div>
+              <div><dt>AI Chat</dt><dd>Kept in memory until the app closes</dd></div>
+            </dl>
+          </section>
+          <section id="settings-shortcuts" class="settings-section" aria-labelledby="heading-shortcuts" hidden>
+            <h3 id="heading-shortcuts">Keyboard Shortcuts</h3>
+            <div id="keyboard-shortcuts"></div>
+          </section>
+          <section id="settings-about" class="settings-section" aria-labelledby="heading-about" hidden>
+            <h3 id="heading-about">About</h3>
+            <p class="about-brand">AI-Bava-Coder-2</p>
+            <dl class="setting-facts">
+              <div><dt>Version</dt><dd id="settings-version"></dd></div>
+              <div><dt>Platform</dt><dd>Windows x64</dd></div>
+              <div><dt>Built with</dt><dd>Electron · TypeScript</dd></div>
+            </dl>
+            <p><strong>BavaBot</strong><br>AI Agent Development Laboratory</p>
+          </section>
+        </div>
+      </div>
+      <footer class="settings-footer">
+        <p id="settings-notice" class="feedback" role="status"></p>
+        <p id="settings-dirty" class="settings-dirty" hidden>Closing Settings discards unsaved changes.</p>
+        <div class="settings-actions">
+          <button id="restore-settings" class="button button-quiet" type="button">Restore Defaults</button>
+          <button id="cancel-settings" class="button button-secondary" type="button">Cancel</button>
+          <button id="save-settings" class="button button-primary" type="submit">Save Settings</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+</body>
+</html>

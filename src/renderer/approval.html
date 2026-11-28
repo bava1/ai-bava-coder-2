@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>AI-Bava-Coder-2 · Approval</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="approval.mjs"></script>
+</head>
+<body class="approval-page">
+  <header><div class="approval-heading"><h1 id="approval-title">Review operation</h1>
+    <span id="approval-status" class="badge" hidden>Pending</span></div><p id="approval-workspace"></p></header>
+  <main><p id="approval-description"></p><div id="approval-details"></div></main>
+  <footer>
+    <p id="approval-error" class="feedback" role="status"></p>
+    <div class="settings-actions">
+      <button class="button button-quiet" id="approval-leave" type="button" hidden>Back to chat</button>
+      <button class="button button-secondary" id="approval-reject" type="button" disabled>Reject</button>
+      <button class="button button-secondary" id="approval-session" type="button" hidden disabled>Allow for Session</button>
+      <button class="button button-primary" id="approval-once" type="button" disabled>Approve</button>
+    </div>
+  </footer>
+</body>
+</html>

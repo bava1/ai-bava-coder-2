@@ -1,0 +1,33 @@
+{
+  "name": "ai-bava-coder-2",
+  "productName": "AI-Bava-Coder-2",
+  "version": "0.1.9-fix.9",
+  "shortVersion": "0.1.9.9",
+  "shortVersionWindows": "0.1.9.9",
+  "description": "AI-Bava-Coder-2 desktop coding agent for Windows",
+  "private": true,
+  "main": "dist/main.cjs",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "tsc && node scripts/copy-assets.cjs",
+    "check": "tsc --noEmit",
+    "start": "npm run build && electron .",
+    "test": "npm run build && node --test test",
+    "dist:win": "npm run build && electron-builder --win --x64 --publish never",
+    "dist:installer": "npm run build && electron-builder --win nsis --x64 --publish never",
+    "dist:portable": "npm run build && electron-builder --win portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "@highlightjs/cdn-assets": "11.11.1",
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "koffi": "3.3.8",
+    "mammoth": "1.13.0",
+    "pdfjs-dist": "6.5.438"
+  }
+}

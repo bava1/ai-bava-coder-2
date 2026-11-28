@@ -1,0 +1,40 @@
+node_modules/
+dist/
+.local/
+release/
+*.exe
+
+# Временные файлы и журналы
+*.tmp
+*.temp
+*.bak
+*.swp
+*.log
+logs/
+
+# Локальные настройки IDE
+/.idea/
+/.vscode/
+/.vs/
+*.suo
+*.user
+
+# Локальные секреты и ключи
+.env
+.env.*
+!.env.example
+.npmrc
+secrets/
+api-keys.json
+credentials.json
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Локальные данные приложения
+desktop-state.json
+window-state.json
+nvidia-key.bin
+coding-history.bin
+coding-process-temp/

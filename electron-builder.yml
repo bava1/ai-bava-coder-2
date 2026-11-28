@@ -1,0 +1,29 @@
+appId: com.bavastudio.aibavacoder2
+asar: true
+buildNumber: "19"
+buildVersion: "0.1.9.9"
+directories:
+  output: release/0.1.9.9
+files:
+  - dist/**/*
+  - build/icon.ico
+win:
+  icon: build/icon.ico
+  signExecutable: false
+  target:
+    - target: nsis
+      arch: x64
+    - target: portable
+      arch: x64
+nsis:
+  artifactName: ${productName}-Setup-0.1.9.9.${ext}
+  uninstallDisplayName: ${productName} 0.1.9.9
+  oneClick: true
+  perMachine: false
+  createStartMenuShortcut: true
+  createDesktopShortcut: false
+  deleteAppDataOnUninstall: false
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+portable:
+  artifactName: ${productName}-Portable-0.1.9.9.${ext}

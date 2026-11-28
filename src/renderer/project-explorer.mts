@@ -1,0 +1,150 @@
+import type { DesktopApi, WorkspaceState } from '../desktop-api.cjs';
+
+export function setupProjectExplorer(desktop: DesktopApi): (state: WorkspaceState) => void {
+  const tree = document.querySelector<HTMLElement>('#project-tree')!;
+  const scroller = tree.closest<HTMLElement>('.workspace-content')!;
+  const refresh = document.querySelector<HTMLButtonElement>('#refresh-project-files')!;
+  const preview = document.querySelector<HTMLDialogElement>('#project-preview')!;
+  const title = document.querySelector<HTMLElement>('#project-preview-title')!;
+  const contents = document.querySelector<HTMLElement>('#project-preview-content')!;
+  const next = document.querySelector<HTMLButtonElement>('#project-preview-next')!;
+  const versions = new WeakMap<HTMLElement, object>();
+  let root: string | null = null;
+  let revision = 0;
+  let selected: { path: string; start: number } | undefined;
+
+  async function showFile(path: string, start = 1, update = false): Promise<void> {
+    const request = { path, start };
+    selected = request;
+    tree.querySelector('[aria-current="true"]')?.removeAttribute('aria-current');
+    for (const button of tree.querySelectorAll<HTMLButtonElement>('.project-file')) {
+      if (button.dataset.path === path) button.setAttribute('aria-current', 'true');
+    }
+    const generation = revision;
+    title.textContent = path;
+    if (!update) {
+      contents.textContent = 'Loading…';
+      next.hidden = true;
+      if (!preview.open) preview.showModal();
+    }
+    try {
+      const file = await desktop.previewProjectFile(path, start);
+      if (selected !== request || revision !== generation || !preview.open) return;
+      const scroll = contents.scrollTop;
+      contents.textContent = file.lines.map(({ line, text, truncated }) =>
+        String(line).padStart(5) + ' │ ' + text + (truncated ? ' …' : '')).join('\n');
+      next.hidden = file.nextLine === null;
+      next.onclick = () => { if (file.nextLine !== null) void showFile(path, file.nextLine); };
+      if (update) contents.scrollTop = scroll;
+    } catch {
+      if (selected === request && revision === generation && preview.open) {
+        contents.textContent = 'File preview is unavailable. It may have been removed or is unsupported.';
+        next.hidden = true;
+      }
+    }
+  }
+
+  function attachMenu(node: HTMLElement, path: string, directory: boolean, open: () => void): void {
+    node.addEventListener('contextmenu', async (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!root) return;
+      const generation = revision;
+      try {
+        const action = await desktop.showContextMenu({ kind: 'project', workspace: root, path, directory });
+        if (generation !== revision || !node.isConnected) return;
+        if (action === 'open') open();
+        if (action === 'refresh') refreshTree();
+      } catch { /* A detached Workspace has no available actions. */ }
+    });
+  }
+
+  async function showDirectory(path: string, node: HTMLElement, generation: number, refreshPaths?: string[] | true): Promise<void> {
+    const token = {};
+    versions.set(node, token);
+    if (!node.hasChildNodes()) node.textContent = 'Loading…';
+    try {
+      const page = await desktop.listProjectFiles(path);
+      if (generation !== revision || versions.get(node) !== token || !node.isConnected) return;
+      const scroll = scroller.scrollTop;
+      const prior = new Map([...node.children].map((child) => [(child as HTMLElement).dataset.path, child as HTMLElement]));
+      const ordered = [...page.entries].sort((a, b) => Number(b.type === 'directory') - Number(a.type === 'directory') ||
+        a.path.localeCompare(b.path));
+      const retained = new Set<HTMLElement>();
+      let cursor = node.firstChild;
+      for (const entry of ordered) {
+        const name = entry.path.split('/').at(-1) ?? entry.path;
+        let element = prior.get(entry.path);
+        if (entry.type === 'directory') {
+          const folder = element instanceof HTMLDetailsElement ? element : document.createElement('details');
+          if (folder !== element) {
+            const label = document.createElement('summary');
+            const children = document.createElement('div');
+            label.textContent = name;
+            label.title = entry.path;
+            folder.append(label, children);
+            folder.ontoggle = () => {
+              if (folder.open && !children.hasChildNodes()) void showDirectory(entry.path, children, generation);
+            };
+            attachMenu(label, entry.path, true, () => { folder.open = true; });
+          }
+          element = folder;
+        } else {
+          const button = element instanceof HTMLButtonElement ? element : document.createElement('button');
+          if (button !== element) {
+            button.type = 'button';
+            button.className = 'project-file';
+            button.textContent = name;
+            button.title = entry.path;
+            button.onclick = () => void showFile(entry.path);
+            attachMenu(button, entry.path, false, () => void showFile(entry.path));
+          }
+          if (selected?.path === entry.path) button.setAttribute('aria-current', 'true');
+          element = button;
+        }
+        element.dataset.path = entry.path;
+        retained.add(element);
+        if (cursor !== element) node.insertBefore(element, cursor);
+        cursor = element.nextSibling;
+        if (element instanceof HTMLDetailsElement && element.open &&
+            (refreshPaths === true || refreshPaths?.some((changed) => changed.startsWith(entry.path + '/')))) {
+          void showDirectory(entry.path, element.lastElementChild as HTMLElement, generation, refreshPaths);
+        }
+      }
+      for (const child of [...node.childNodes]) {
+        if (!(child instanceof HTMLElement) || !retained.has(child)) child.remove();
+      }
+      if (page.truncated || !ordered.length) {
+        const tip = document.createElement('p');
+        tip.textContent = ordered.length ? 'Showing up to 40 entries.' : 'No visible entries.';
+        node.append(tip);
+      }
+      scroller.scrollTop = scroll;
+    } catch {
+      if (generation === revision && versions.get(node) === token) node.textContent = 'Could not open this folder.';
+    }
+  }
+
+  function refreshTree(paths?: string[]): void {
+    if (!root) return;
+    void showDirectory('.', tree, revision, paths ?? true);
+    if (preview.open && selected && (!paths || paths.includes(selected.path))) {
+      void showFile(selected.path, selected.start, true);
+    }
+  }
+  document.querySelector('#close-project-preview')?.addEventListener('click', () => preview.close());
+  refresh.onclick = () => refreshTree();
+  desktop.onFilesChanged(({ workspace, paths }) => { if (workspace === root) refreshTree(paths); });
+
+  return (state) => {
+    const path = state.status === 'ready' ? state.path : null;
+    if (path === root) return;
+    root = path;
+    revision++;
+    selected = undefined;
+    if (preview.open) preview.close();
+    tree.replaceChildren();
+    refresh.hidden = !root;
+    refreshTree();
+  };
+}
