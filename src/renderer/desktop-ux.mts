@@ -1,5 +1,5 @@
 import type { DesktopApi } from '../shared/contracts/desktop-api.cjs';
-import type { PanelWidths } from '../backend/app/window-state.cjs';
+import type { PanelWidths } from '../shared/utils/panel-layout.mjs';
 
 const actions = {
   open: { label: 'Open Workspace', key: 'Ctrl+O' },
@@ -84,7 +84,7 @@ export function renderShortcuts(container: HTMLElement, sendWithEnter: boolean):
   );
 }
 
-import { fitPanels } from './panel-layout.mjs';
+import { fitPanels } from '../shared/utils/panel-layout.mjs';
 export { fitPanels };
 
 export function setupPanelResize(desktop: DesktopApi): (widths: PanelWidths) => void {

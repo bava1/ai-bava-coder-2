@@ -1,17 +1,9 @@
-import { ChatError } from '../providers/llm-provider.cjs';
+import { ChatError } from '../../shared/utils/errors.cjs';
 import { WorkspaceRoot } from '../agent/security/workspace-security.cjs';
 import { createWorkspaceTools, workspaceLimits } from '../agent/execution/workspace-tools.cjs';
+import type { DirectoryPage, FilePage } from '../../shared/types/workspace.cjs';
 
-export interface DirectoryPage {
-  entries: { path: string; type: 'file' | 'directory' }[];
-  truncated: boolean;
-}
-
-export interface FilePage {
-  path: string;
-  lines: { line: number; text: string; truncated?: boolean }[];
-  nextLine: number | null;
-}
+export type { DirectoryPage, FilePage };
 
 export async function browseWorkspace(
   getWorkspace: () => string | null, operation: 'directory' | 'file', path: unknown, startLine?: unknown,

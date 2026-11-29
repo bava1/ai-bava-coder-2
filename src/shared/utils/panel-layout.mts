@@ -1,4 +1,4 @@
-import type { PanelWidths } from '../backend/app/window-state.cjs';
+export type PanelWidths = { workspace: number; activity: number };
 
 export function fitPanels(width: number, desired: PanelWidths): PanelWidths {
   if (width <= 900) return { workspace: Math.min(desired.workspace, Math.max(152, width - 392)), activity: desired.activity };

@@ -1,8 +1,11 @@
 import { spawn } from 'node:child_process';
 import { lstat, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { ChatError } from '../../providers/llm-provider.cjs';
+import { ChatError } from '../../../shared/utils/errors.cjs';
 import { workspaceText } from '../execution/workspace-tools.cjs';
+import type { NodeTestDiagnostic, TestRunResult } from '../../../shared/types/agent.cjs';
+
+export type { NodeTestDiagnostic, TestRunResult };
 
 export const nodeTestArgs = ['--test', '--test-concurrency=2'];
 export const nodeTestCommand = 'node ' + nodeTestArgs.join(' ');
@@ -22,29 +25,6 @@ export interface WorkspaceProcess {
   development?: boolean;
   runtimeDirectory?: string;
   extraPath?: readonly string[];
-}
-
-export interface TestRunResult {
-  status: 'passed' | 'failed' | 'timeout' | 'cancelled';
-  exitCode: number | null;
-  stdout: string;
-  stderr: string;
-  truncated: boolean;
-  diagnostic?: NodeTestDiagnostic;
-}
-
-export interface NodeTestDiagnostic {
-  command: string;
-  status: TestRunResult['status'] | 'no tests found';
-  counts?: { total: number; passed: number; failed: number };
-  error?: string;
-  location?: string;
-  testName?: string;
-  expected?: string;
-  actual?: string;
-  stack?: string;
-  stdout: string;
-  stderr: string;
 }
 
 function assertionValue(report: string, field: 'expected' | 'actual'): string | undefined {

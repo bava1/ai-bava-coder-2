@@ -1,42 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { ChatError } from '../../providers/llm-provider.cjs';
-import type { FilePreview } from '../coding/change-proposals.cjs';
+import { ChatError } from '../../../shared/utils/errors.cjs';
+import type { ApprovalDecision, OperationReview, Review, ReviewPayload } from '../../../shared/types/approval.cjs';
 
-export type OperationReview = {
-  kind: 'changes' | 'undo';
-  workspace: string;
-  description: string;
-  files: FilePreview[];
-} | {
-  kind: 'test';
-  workspace: string;
-  description: string;
-  program: string;
-  args: string[];
-  timeoutMs: number;
-} | {
-  kind: 'command';
-  workspace: string;
-  description: string;
-  program: string;
-  args: string[];
-  cwd: string;
-  timeoutMs: number;
-  projectCode: boolean;
-  environment?: 'system' | 'venv';
-  background?: boolean;
-  port?: number;
-};
-
-export type ReviewPayload = (OperationReview & { allowSession?: boolean }) | {
-  kind: 'policy';
-  workspace: string;
-  description: string;
-  capabilities: string[];
-};
-export type ApprovalDecision = 'once' | 'session' | 'reject';
-export type Review = ReviewPayload & { id: string; fingerprint: string; toolCallId?: string };
+export type { ApprovalDecision, OperationReview, Review, ReviewPayload };
 export const toolReviewContext = new AsyncLocalStorage<string>();
 
 export class ApprovalManager {

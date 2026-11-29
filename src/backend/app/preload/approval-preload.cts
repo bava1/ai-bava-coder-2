@@ -1,13 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { ApprovalDecision, Review } from '../../agent/security/approval-manager.cjs';
+import type { ApprovalApi } from '../../../shared/contracts/approval-api.cjs';
 
-export interface ApprovalApi {
-  get(): Promise<Review>;
-  decide(id: string, fingerprint: string, decision: ApprovalDecision): Promise<void>;
-  leave(): Promise<void>;
-  viewport(callback: (height: number, offset: number) => void): void;
-  scroll(delta: number): void;
-}
+export type { ApprovalApi };
 
 const inline = location.hostname === 'inline-approval';
 const channel = inline ? 'inline-approval' : 'approval';

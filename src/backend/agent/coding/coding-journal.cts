@@ -1,30 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, rename, stat, unlink } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { ChatError, isRecord } from '../../providers/llm-provider.cjs';
-import type { FileEdit } from './change-proposals.cjs';
+import { ChatError, isRecord } from '../../../shared/utils/errors.cjs';
+import type { ChangeBatch, CodingRecord, FileEdit, HistorySummary } from '../../../shared/types/agent.cjs';
 
-export interface ChangeBatch {
-  identity: string;
-  phase: 'prepared' | 'applied' | 'undoing' | 'undone';
-  edits: FileEdit[];
-}
-
-export interface CodingRecord {
-  id: string;
-  workspace: string;
-  at: number;
-  prompt: string;
-  status: 'running' | 'completed' | 'partial' | 'stopped' | 'error';
-  actions: string[];
-  batch?: ChangeBatch;
-  earlierBatches?: ChangeBatch[];
-}
-
-export type HistorySummary = Omit<CodingRecord, 'batch' | 'earlierBatches'> & {
-  recovery?: ChangeBatch['phase'];
-  paths: string[];
-};
+export type { ChangeBatch, CodingRecord, HistorySummary };
 
 interface JournalEncryption {
   isAsyncEncryptionAvailable(): Promise<boolean>;

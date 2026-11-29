@@ -4,7 +4,7 @@ import type { ToolRegistry } from './tool-registry.cjs';
 import type { ToolResult } from './tool-registry.cjs';
 import { workspaceLimits, workspaceText } from '../execution/workspace-tools.cjs';
 import { defaultAgentSettings, executionLimits } from '../execution/execution-settings.cjs';
-import type { ExecutionLimits } from '../execution/execution-settings.cjs';
+import type { AgentEvent, AgentEventType, AgentUsage, ExecutionLimits } from '../../../shared/types/agent.cjs';
 import { compactContext } from './context-compaction.cjs';
 import {
   AgentCancelledResult,
@@ -17,34 +17,7 @@ import {
 import type { AgentRole } from './agent-role.cjs';
 
 export { AgentCancelledResult, AgentPartialResult, createCodingRole, createInspectionRole, taskRequirements };
-export type { AgentRole };
-
-export type AgentEventType = 'agent_started' | 'llm_request_started' | 'agent_responding' | 'tool_requested' | 'tool_started' |
-  'tool_status' | 'tool_completed' | 'tool_reused' | 'tool_failed' | 'agent_completed' | 'agent_cancelled' | 'agent_failed' | 'agent_usage';
-
-export interface AgentUsage {
-  profile: ExecutionLimits['profile'];
-  steps: number;
-  maxSteps: number;
-  calls: number;
-  maxCalls: number;
-  elapsedMs: number;
-  timeoutMs: number;
-  readBytes: number;
-  maxReadBytes: number;
-}
-
-export interface AgentEvent {
-  id: string;
-  time: number;
-  type: AgentEventType;
-  state: 'Thinking' | 'ToolRunning' | 'Responding' | 'Completed' | 'Cancelled' | 'Failed';
-  step?: number;
-  tool?: string;
-  detail: string;
-  usage?: AgentUsage;
-  operation?: { callId: string; status: string; exitCode?: number };
-}
+export type { AgentEvent, AgentEventType, AgentRole, AgentUsage };
 
 export const agentLimits = executionLimits(defaultAgentSettings());
 

@@ -1,6 +1,6 @@
 import type { DesktopApi } from '../shared/contracts/desktop-api.cjs';
-import type { ChatIdentity } from '../backend/chat/chat-data.cjs';
-import type { TestRunResult } from '../backend/agent/coding/coding-process.cjs';
+import type { ChatIdentity } from '../shared/types/chat.cjs';
+import type { TestRunResult } from '../shared/types/agent.cjs';
 
 export function setupCodingReview(desktop: DesktopApi, visible: (identity: ChatIdentity) => boolean,
   notice: (message: string) => void) {

@@ -1,11 +1,10 @@
 import { ipcMain, nativeTheme, WebContentsView } from 'electron';
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
-import type { ApprovalDecision, Review } from '../../agent/security/approval-manager.cjs';
+import type { ApprovalDecision, Review } from '../../../shared/types/approval.cjs';
 import { approvalPreferences } from './approval-content.cjs';
 import { validateDesktopIpc } from '../desktop-validation.cjs';
-import { ChatError } from '../../providers/llm-provider.cjs';
-import { fitPanels } from '../../../renderer/panel-layout.mjs';
-import type { PanelWidths } from '../window-state.cjs';
+import { ChatError } from '../../../shared/utils/errors.cjs';
+import { fitPanels, type PanelWidths } from '../../../shared/utils/panel-layout.mjs';
 import type { ApprovalGeometry } from '../../../shared/contracts/desktop-api.cjs';
 
 const page = 'app://inline-approval/approval.html';

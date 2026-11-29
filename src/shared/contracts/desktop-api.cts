@@ -1,13 +1,14 @@
-import type { AiModel, ProviderId } from '../../backend/providers/ai-provider.cjs';
-import type { AgentEvent } from '../../backend/agent/core/agent-core.cjs';
-import type { AgentSettings, agentPresets, customRanges } from '../../backend/agent/execution/execution-settings.cjs';
-import type { DirectoryPage, FilePage } from '../../backend/workspace/workspace-explorer.cjs';
-import type { ApprovalSettings, ApprovalStatus } from '../../backend/agent/security/approval-policy.cjs';
-import type { HistorySummary } from '../../backend/agent/coding/coding-journal.cjs';
-import type { TestRunResult } from '../../backend/agent/coding/coding-process.cjs';
-import type { PanelWidths } from '../../backend/app/window-state.cjs';
-import type { AppConfirmation, ChatAccepted, ChatApproval, ChatIdentity, ChatLibrary, ChatLibraryAction, ChatLibraryResult, ChatTarget,
-  ProjectChatRequest, ProjectChatResult } from '../../backend/chat/chat-data.cjs';
+import type { AiModel, ProviderId } from '../types/provider.cjs';
+import type { AgentEvent, AgentSettings, agentPresets, customRanges, HistorySummary, TestRunResult } from '../types/agent.cjs';
+import type { DirectoryPage, FilePage, WorkspaceState } from '../types/workspace.cjs';
+import type { ApprovalSettings, ApprovalStatus } from '../types/approval.cjs';
+import type { PanelWidths } from '../utils/panel-layout.mjs';
+import type {
+  AppConfirmation, ChatAccepted, ChatApproval, ChatIdentity, ChatLibrary, ChatLibraryAction,
+  ChatLibraryResult, ChatTarget, ProjectChatRequest, ProjectChatResult,
+} from '../types/chat.cjs';
+
+export type { WorkspaceState };
 
 export type ThemeSource = 'dark' | 'light' | 'system';
 export interface ApplicationSettings {
@@ -15,10 +16,6 @@ export interface ApplicationSettings {
   sendWithEnter: boolean;
   theme?: ThemeSource;
 }
-
-export type WorkspaceState =
-  | { status: 'empty' }
-  | { status: 'ready' | 'unavailable'; path: string; name: string };
 
 export interface ChatSettings {
   mode: 'demo' | 'ai' | 'coding';

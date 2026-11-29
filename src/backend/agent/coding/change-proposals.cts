@@ -1,31 +1,13 @@
 import { createHash } from 'node:crypto';
-import { ChatError, isRecord } from '../../providers/llm-provider.cjs';
+import { ChatError, isRecord } from '../../../shared/utils/errors.cjs';
 import { workspaceParts } from '../security/workspace-security.cjs';
 import { supportsText, workspaceText } from '../execution/workspace-tools.cjs';
+import type { ChangeOperation, DiffLine, FileEdit, FilePreview } from '../../../shared/types/agent.cjs';
 
 export const editLimit = 128 * 1024;
 const lineLimit = 2000;
 export const maxFiles = 12;
-export type ChangeOperation = 'create' | 'replace' | 'replace_fragment' | 'remove';
-
-export interface FileEdit {
-  path: string;
-  before: string | null;
-  after: string | null;
-  originalHash: string | null;
-}
-
-export interface DiffLine {
-  kind: 'same' | 'added' | 'removed';
-  text: string;
-}
-
-export interface FilePreview {
-  path: string;
-  operation: 'create' | 'replace' | 'remove';
-  originalHash: string | null;
-  diff: DiffLine[];
-}
+export type { ChangeOperation, DiffLine, FileEdit, FilePreview };
 
 export function contentHash(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');

@@ -1,10 +1,11 @@
 import type { BrowserWindow, Rectangle } from 'electron';
 import { readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { isRecord } from '../providers/llm-provider.cjs';
+import { isRecord } from '../../shared/utils/errors.cjs';
+import type { PanelWidths } from '../../shared/utils/panel-layout.mjs';
 
+export type { PanelWidths };
 export const zoomLevels = [0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
-export type PanelWidths = { workspace: number; activity: number };
 type ViewState = { bounds?: Rectangle; maximized: boolean; zoom: number; panels: PanelWidths };
 export const defaultPanels: PanelWidths = { workspace: 248, activity: 268 };
 

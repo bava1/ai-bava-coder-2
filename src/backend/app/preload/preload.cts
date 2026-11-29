@@ -1,9 +1,9 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { IpcRendererEvent } from 'electron';
 import type { ChatDelta, DesktopApi, ExecutionPhase, FilesChanged } from '../../../shared/contracts/desktop-api.cjs';
-import type { AgentEvent } from '../../agent/core/agent-core.cjs';
-import type { TestRunResult } from '../../agent/coding/coding-process.cjs';
-import type { AppConfirmation, ChatAccepted, ChatIdentity } from '../../chat/chat-data.cjs';
+import type { AgentEvent } from '../../../shared/types/agent.cjs';
+import type { TestRunResult } from '../../../shared/types/agent.cjs';
+import type { AppConfirmation, ChatAccepted, ChatIdentity } from '../../../shared/types/chat.cjs';
 
 const desktop: DesktopApi = {
   getState: () => ipcRenderer.invoke('desktop:get-state'),

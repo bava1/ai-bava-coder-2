@@ -1,16 +1,26 @@
-import { ChatError, isRecord } from '../../providers/llm-provider.cjs';
-import type { ApprovalManager, OperationReview } from './approval-manager.cjs';
+import { ChatError, isRecord } from '../../../shared/utils/errors.cjs';
+import type { ApprovalManager } from './approval-manager.cjs';
+import {
+  permissionNames,
+  type ApprovalMode,
+  type ApprovalReceipt,
+  type ApprovalSettings,
+  type ApprovalStatus,
+  type Authorize,
+  type OperationReview,
+  type Permission,
+} from '../../../shared/types/approval.cjs';
 
-export const permissionNames = {
-  create: 'Create Files', modify: 'Modify Files', commands: 'Run Commands', tests: 'Run Tests', undo: 'Undo Changes',
-} as const;
-export type Permission = keyof typeof permissionNames;
+export {
+  permissionNames,
+  type ApprovalMode,
+  type ApprovalReceipt,
+  type ApprovalSettings,
+  type ApprovalStatus,
+  type Authorize,
+  type Permission,
+};
 const permissions = Object.keys(permissionNames) as Permission[];
-export type ApprovalMode = 'manual' | 'session' | 'auto' | 'full';
-export type ApprovalSettings = { mode: ApprovalMode; automatic: Record<Permission, boolean> };
-export type ApprovalStatus = { preferred: ApprovalSettings; effective: ApprovalMode; granted: Permission[]; active: boolean };
-export type ApprovalReceipt = { method: string; verify(): void };
-export type Authorize = (operation: OperationReview, signal: AbortSignal, identity: string) => Promise<ApprovalReceipt | null>;
 
 export function defaultApprovalSettings(): ApprovalSettings {
   return { mode: 'manual', automatic: { create: false, modify: false, commands: false, tests: false, undo: false } };

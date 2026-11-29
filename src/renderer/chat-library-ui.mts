@@ -1,5 +1,5 @@
 import type { AttachmentInfo, ChatAttachmentPreview, ChatLibrary, ChatLibraryAction,
-  ChatSearchResult, ChatTarget } from '../backend/chat/chat-data.cjs';
+  ChatSearchResult, ChatTarget } from '../shared/types/chat.cjs';
 import type { DesktopApi } from '../shared/contracts/desktop-api.cjs';
 import { closeMenu, showMenu } from './popup-menu.mjs';
 import { iconButton } from './ui-controls.mjs';

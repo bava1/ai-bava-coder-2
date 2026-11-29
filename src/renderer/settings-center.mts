@@ -1,8 +1,8 @@
-import type { AgentProfile, AgentValues } from '../backend/agent/execution/execution-settings.cjs';
-import type { AiModel, ProviderId } from '../backend/providers/ai-provider.cjs';
+import type { AgentProfile, AgentValues } from '../shared/types/agent.cjs';
+import type { AiModel, ProviderId } from '../shared/types/provider.cjs';
 import type { ChatSettings, DesktopApi, DesktopState, NvidiaKeyStatus } from '../shared/contracts/desktop-api.cjs';
-import type { ChatLibrary, ChatTarget, ProjectMemory } from '../backend/chat/chat-data.cjs';
-import type { ApprovalMode, ApprovalSettings, Permission } from '../backend/agent/security/approval-policy.cjs';
+import type { ChatLibrary, ChatTarget, ProjectMemory } from '../shared/types/chat.cjs';
+import type { ApprovalMode, ApprovalSettings, Permission } from '../shared/types/approval.cjs';
 import { renderShortcuts } from './desktop-ux.mjs';
 
 const descriptions: Record<AgentProfile, string> = {

@@ -1,9 +1,9 @@
 import type {
   ApplicationSettings, ChatSettings, DesktopApi, DesktopState, WorkspaceState,
 } from '../shared/contracts/desktop-api.cjs';
-import type { AgentUsage } from '../backend/agent/core/agent-core.cjs';
+import type { AgentUsage } from '../shared/types/agent.cjs';
 import type { ChatApproval, ChatAttempt, ChatIdentity, ChatLibrary, ChatMode, ChatTarget, ChatTurnRecord, ContextSource,
-  ProjectChatRequest } from '../backend/chat/chat-data.cjs';
+  ProjectChatRequest } from '../shared/types/chat.cjs';
 import type { ExecutionPhase } from '../shared/contracts/desktop-api.cjs';
 import { setupLibraryUi } from './chat-library-ui.mjs';
 import { closeMenu, showMenu, type MenuItem } from './popup-menu.mjs';
