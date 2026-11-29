@@ -163,6 +163,10 @@ export class StateStore {
     return this.update((state) => ({ settings: { ...state.settings, theme } }));
   }
 
+  setChatModel(model: AiModel): Promise<void> {
+    return this.update((state) => ({ chat: { ...(state.chat ?? defaultChat), model } }));
+  }
+
   setSettings(settings: ApplicationSettings, chat?: ChatSettings, agent?: AgentSettings, approval?: ApprovalSettings): Promise<void> {
     const patch: Partial<StoredState> = { settings: { ...settings } };
     if (chat) patch.chat = { ...chat };

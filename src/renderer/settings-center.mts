@@ -1,9 +1,9 @@
 import type { AgentProfile, AgentValues } from '../shared/types/agent.cjs';
-import type { AiModel, ProviderId } from '../shared/types/provider.cjs';
-import type { ChatSettings, DesktopApi, DesktopState, NvidiaKeyStatus } from '../shared/contracts/desktop-api.cjs';
+import type { ChatSettings, DesktopApi, DesktopState } from '../shared/contracts/desktop-api.cjs';
 import type { ChatLibrary, ChatTarget, ProjectMemory } from '../shared/types/chat.cjs';
 import type { ApprovalMode, ApprovalSettings, Permission } from '../shared/types/approval.cjs';
 import { renderShortcuts } from './desktop-ux.mjs';
+import { setupProviderSettings } from './provider-settings.mjs';
 
 const descriptions: Record<AgentProfile, string> = {
   quick: 'Fast inspection and simple tasks.',
@@ -31,11 +31,6 @@ export function setupSettingsCenter(desktop: DesktopApi, applied: (state: Deskto
   const compact = input<HTMLInputElement>('compact-layout');
   const theme = input<HTMLSelectElement>('appearance-theme');
   const enter = input<HTMLInputElement>('send-with-enter');
-  const providerFilter = input<HTMLSelectElement>('model-provider-filter');
-  const modelSearch = input<HTMLInputElement>('model-filter');
-  const freeOnly = input<HTMLInputElement>('model-free-only');
-  const modelCount = input<HTMLElement>('model-count');
-  const modelList = input<HTMLElement>('model-list');
   const profile = input<HTMLSelectElement>('agent-profile');
   const policy = input<HTMLSelectElement>('approval-policy');
   const revoke = input<HTMLButtonElement>('revoke-approval');
@@ -49,23 +44,6 @@ export function setupSettingsCenter(desktop: DesktopApi, applied: (state: Deskto
   const dirty = input('settings-dirty');
   const memoryControls = [...input('project-memory-content').querySelectorAll<HTMLTextAreaElement>('textarea')];
   const useHistory = input<HTMLInputElement>('use-project-history');
-  const replaceProviderKeyBtn = input<HTMLButtonElement>('replace-provider-key');
-  const testProviderKeyBtn = input<HTMLButtonElement>('test-provider-key');
-  const removeProviderKeyBtn = input<HTMLButtonElement>('remove-provider-key');
-  const providerKeySelect = input<HTMLSelectElement>('provider-key-select');
-  const toggleAddProvider = input<HTMLButtonElement>('toggle-add-provider');
-  const removeProviderBtn = input<HTMLButtonElement>('remove-provider');
-  const addProviderPanel = input<HTMLElement>('add-provider-panel');
-  const addProviderPreset = input<HTMLSelectElement>('add-provider-preset');
-  const addProviderName = input<HTMLInputElement>('add-provider-name');
-  const addProviderUrl = input<HTMLInputElement>('add-provider-url');
-  const saveProviderBtn = input<HTMLButtonElement>('save-provider');
-  const cancelAddProviderBtn = input<HTMLButtonElement>('cancel-add-provider');
-  const selectedProviderUrl = input<HTMLElement>('selected-provider-url');
-  const providerKeyStatus = input<HTMLElement>('provider-key-status');
-  let selectedKeyProviderId: ProviderId = 'nvidia';
-  let presetsInitialized = false;
-  let selectedModelId = '';
   const buttons = ['close-settings', 'cancel-settings', 'save-settings', 'restore-settings'].map(input<HTMLButtonElement>);
   const limits = {
     steps: input<HTMLInputElement>('agent-steps'),
@@ -114,7 +92,7 @@ export function setupSettingsCenter(desktop: DesktopApi, applied: (state: Deskto
   }
 
   function draft(): string {
-    return JSON.stringify([compact.checked, enter.checked, theme.value, selectedModelId, profile.value, custom, getPolicy()]);
+    return JSON.stringify([compact.checked, enter.checked, theme.value, providers.selectedModel(), profile.value, custom, getPolicy()]);
   }
 
   function getPolicy(): ApprovalSettings {
@@ -158,168 +136,21 @@ export function setupSettingsCenter(desktop: DesktopApi, applied: (state: Deskto
       (!memoryScope || JSON.stringify(readMemory()) === initialMemory);
   }
 
-  function renderAgentModel(selectedModel: string): void {
-    if (!state) return;
-    const cfg = state.configuration;
-    const selectedEl = input('settings-selected-model');
-    selectedEl.textContent = '';
-    const selectedItem = state.modelCatalog.find((item) => item.id === selectedModel);
-    const labelText = document.createTextNode((cfg.modelLabels[selectedModel] ?? selectedModel) + ' ');
-    selectedEl.append(labelText);
-    if (selectedItem?.free) {
-      const badge = document.createElement('span');
-      badge.className = 'model-badge model-badge--free';
-      badge.textContent = 'FREE';
-      selectedEl.append(badge);
-    }
-    const resolved = cfg.workspaceModels[selectedModel as AiModel] ?? cfg.workspaceModel;
-    const agentModel = state.modelCatalog.find((item) => item.id === resolved);
-    input('settings-agent-model').textContent = (cfg.modelLabels[resolved] ?? resolved) +
-      (agentModel?.tools === false ? ' · Choose a model with Tools' : '');
-  }
-
-  function providerDisplayName(providerId: string): string {
-    return state?.providers?.find((item) => item.id === providerId)?.name
-      ?? (providerId === 'nvidia' ? 'NVIDIA' : providerId === 'openrouter' ? 'OpenRouter' : providerId);
-  }
-
-  function syncProviderFilterOptions(): void {
-    if (!state) return;
-    const current = providerFilter.value || 'all';
-    providerFilter.textContent = '';
-    const allOption = document.createElement('option');
-    allOption.value = 'all';
-    allOption.textContent = 'All providers';
-    providerFilter.append(allOption);
-    for (const provider of state.providers) {
-      const opt = document.createElement('option');
-      opt.value = provider.id;
-      opt.textContent = provider.name;
-      providerFilter.append(opt);
-    }
-    providerFilter.value = [...providerFilter.options].some((o) => o.value === current) ? current : 'all';
-  }
-
-  function applyPresetFields(): void {
-    if (!state) return;
-    const presetId = addProviderPreset.value;
-    const preset = state.configuration.providerPresets.find((item) => item.id === presetId);
-    if (preset) {
-      addProviderName.value = preset.name;
-      addProviderUrl.value = preset.baseUrl;
-    } else {
-      addProviderName.value = '';
-      addProviderUrl.value = '';
-    }
-  }
-
-  function syncPresetOptions(): void {
-    if (!state || presetsInitialized) return;
-    presetsInitialized = true;
-    addProviderPreset.textContent = '';
-    for (const preset of state.configuration.providerPresets) {
-      const opt = document.createElement('option');
-      opt.value = preset.id;
-      opt.textContent = preset.name;
-      addProviderPreset.append(opt);
-    }
-    const customOpt = document.createElement('option');
-    customOpt.value = 'custom';
-    customOpt.textContent = 'Custom (OpenAI-compatible HTTPS)';
-    addProviderPreset.append(customOpt);
-    applyPresetFields();
-  }
-
-  function renderModelOptions(preferredId?: string): void {
-    if (!state) return;
-    syncProviderFilterOptions();
-    if (preferredId) selectedModelId = preferredId;
-    else if (!selectedModelId) selectedModelId = state.chat.model;
-    const providerChoice = providerFilter.value;
-    const query = modelSearch.value.trim().toLowerCase();
-    const onlyFree = freeOnly.checked;
-    const catalog = state.modelCatalog;
-    const filtered = catalog.filter((item) => {
-      if (providerChoice !== 'all' && item.provider !== providerChoice) return false;
-      if (onlyFree && !item.free) return false;
-      if (query && !item.label.toLowerCase().includes(query) && !item.id.toLowerCase().includes(query)) return false;
-      return true;
-    });
-    modelList.textContent = '';
-    if (!filtered.length) {
-      const empty = document.createElement('p');
-      empty.className = 'model-empty';
-      empty.textContent = 'No models match this filter.';
-      modelList.append(empty);
-    } else {
-      for (const item of filtered) {
-        const option = document.createElement('button');
-        option.type = 'button';
-        option.className = 'model-option';
-        option.dataset.modelId = item.id;
-        option.setAttribute('role', 'option');
-        option.setAttribute('aria-selected', String(item.id === selectedModelId));
-        option.disabled = busy;
-        option.title = item.id;
-
-        const pName = providerDisplayName(item.provider);
-        const name = document.createElement('span');
-        name.className = 'model-option-name';
-        const suffixIndex = item.label.lastIndexOf(` (${pName}`);
-        name.textContent = suffixIndex > 0 ? item.label.slice(0, suffixIndex) : item.label;
-
-        const badges = document.createElement('span');
-        badges.className = 'model-badges';
-        if (item.free) {
-          const freeBadge = document.createElement('span');
-          freeBadge.className = 'model-badge model-badge--free';
-          freeBadge.textContent = 'FREE';
-          badges.append(freeBadge);
-        }
-        const providerBadge = document.createElement('span');
-        providerBadge.className = 'model-badge model-badge--provider';
-        providerBadge.textContent = pName;
-        badges.append(providerBadge);
-
-        if (item.tools) {
-          const toolsBadge = document.createElement('span');
-          toolsBadge.className = 'model-badge';
-          toolsBadge.textContent = 'Tools';
-          badges.append(toolsBadge);
-        }
-        if (item.vision) {
-          const visionBadge = document.createElement('span');
-          visionBadge.className = 'model-badge';
-          visionBadge.textContent = 'Vision';
-          badges.append(visionBadge);
-        }
-
-        option.append(name, badges);
-        option.onclick = () => {
-          selectedModelId = item.id;
-          for (const row of modelList.querySelectorAll<HTMLButtonElement>('.model-option')) {
-            row.setAttribute('aria-selected', String(row.dataset.modelId === selectedModelId));
-          }
-          renderAgentModel(selectedModelId);
-          showDirty();
-        };
-        modelList.append(option);
-      }
-    }
-    modelCount.textContent = `${filtered.length} / ${catalog.length} models`;
-    renderAgentModel(selectedModelId || state.chat.model);
-  }
+  const providers = setupProviderSettings(form, desktop, {
+    getState: () => state,
+    isBusy: () => busy,
+    setBusy: (value) => setBusy(value),
+    setNotice: (text) => { notice.textContent = text; },
+    onStateChanged: (next) => applied(next),
+    onModelSelected: () => showDirty(),
+  });
 
   function fill(settings: DesktopState['configuration']['defaults']): void {
     compact.checked = settings.compactLayout;
     theme.value = settings.theme ?? 'dark';
     enter.checked = settings.sendWithEnter;
     renderShortcuts(input('keyboard-shortcuts'), enter.checked);
-    selectedModelId = settings.chat.model;
-    providerFilter.value = 'all';
-    modelSearch.value = '';
-    freeOnly.checked = false;
-    renderModelOptions(selectedModelId);
+    providers.resetSelection(settings.chat.model);
     profile.value = settings.agent.profile;
     custom = Object.fromEntries(keys.map((key) => [key, String(settings.agent.custom[key])])) as typeof custom;
     policy.value = settings.approval.mode;
@@ -328,44 +159,11 @@ export function setupSettingsCenter(desktop: DesktopApi, applied: (state: Deskto
     renderPolicy();
   }
 
-  function renderKeySection(): void {
-    if (!state) return;
-    syncPresetOptions();
-    const list = state.providers ?? [];
-    if (!list.some((p) => p.id === selectedKeyProviderId)) {
-      selectedKeyProviderId = list[0]?.id ?? 'nvidia';
-    }
-    providerKeySelect.textContent = '';
-    for (const provider of list) {
-      const opt = document.createElement('option');
-      opt.value = provider.id;
-      const saved = Boolean(state.providerKeys?.[provider.id]?.saved);
-      opt.textContent = `${provider.name} (${saved ? 'key saved' : 'no key'})`;
-      providerKeySelect.append(opt);
-    }
-    providerKeySelect.value = selectedKeyProviderId;
-
-    const active = list.find((p) => p.id === selectedKeyProviderId);
-    selectedProviderUrl.textContent = active?.baseUrl ? `Endpoint: ${active.baseUrl}` : '';
-    const status: NvidiaKeyStatus = state.providerKeys?.[selectedKeyProviderId] ?? { saved: false, availability: 'available' };
-    const conn = state.providerConnections?.[selectedKeyProviderId];
-    const connText = conn ? ` · Connected (${conn.total} models, ${conn.freeCount} free)` : '';
-    providerKeyStatus.textContent = status.availability === 'unavailable' ? 'Protected storage is unavailable.'
-      : status.availability === 'unreadable' ? 'The saved key could not be read. Replace it to continue.'
-      : status.saved ? `API key saved${connText}` : 'No API key saved';
-    replaceProviderKeyBtn.textContent = status.saved ? 'Replace API key' : 'Enter API key';
-    replaceProviderKeyBtn.disabled = busy || !active || status.availability === 'unavailable';
-    testProviderKeyBtn.disabled = busy || !active || !status.saved || status.availability === 'unavailable';
-    removeProviderKeyBtn.disabled = busy || !active || !status.saved;
-    removeProviderBtn.disabled = busy || !active || active.builtin;
-  }
-
   function sync(next: DesktopState): void {
     state = next;
     const cfg = next.configuration;
-    if (!selectedModelId) selectedModelId = next.chat.model;
-    renderModelOptions(selectedModelId);
-    renderKeySection();
+    if (!dialog.open || !providers.selectedModel()) providers.setSelectedModel(next.chat.model);
+    providers.render();
     input('settings-workspace-path').textContent = next.workspace.status === 'empty' ? 'No Workspace selected' :
       next.workspace.path + (next.workspace.status === 'unavailable' ? ' (unavailable)' : '');
     input('settings-directory-limit').textContent = `Up to ${cfg.directoryEntries} entries per folder`;
@@ -386,19 +184,16 @@ export function setupSettingsCenter(desktop: DesktopApi, applied: (state: Deskto
 
   function setBusy(value: boolean): void {
     busy = value;
-    for (const control of [...buttons, compact, enter, theme, providerFilter, modelSearch, freeOnly,
-      providerKeySelect, toggleAddProvider, removeProviderBtn, addProviderPreset, addProviderName, addProviderUrl,
-      saveProviderBtn, cancelAddProviderBtn, profile, policy, useHistory, ...memoryControls,
-      ...Object.values(automatic), ...Object.values(limits), ...modelList.querySelectorAll<HTMLButtonElement>('.model-option')]) {
+    for (const control of [...buttons, compact, enter, theme, ...providers.controls,
+      profile, policy, useHistory, ...memoryControls, ...Object.values(automatic), ...Object.values(limits)]) {
       control.disabled = value;
     }
     revoke.disabled = value || !state || state.approval.preferred.mode === 'manual';
-    if (state) renderKeySection();
+    if (state) providers.render();
   }
 
   function open(category = 'settings-general'): void {
     if (!state || dialog.open) return;
-    addProviderPanel.hidden = true;
     fill({ ...state.settings, chat: state.chat, agent: state.agent, approval: state.approval.preferred });
     fillMemory();
     initialDraft = draft();
@@ -417,15 +212,6 @@ export function setupSettingsCenter(desktop: DesktopApi, applied: (state: Deskto
     notice.textContent = 'Defaults are ready to save. Your key, Workspace and history are kept.';
     showDirty();
   };
-  providerFilter.onchange = () => {
-    renderModelOptions();
-  };
-  freeOnly.onchange = () => {
-    renderModelOptions();
-  };
-  modelSearch.oninput = () => {
-    renderModelOptions();
-  };
   profile.onchange = () => { readCustom(); renderProfile(); showDirty(); };
   policy.onchange = () => { renderPolicy(); showDirty(); };
   revoke.onclick = async () => {
@@ -437,125 +223,6 @@ export function setupSettingsCenter(desktop: DesktopApi, applied: (state: Deskto
   };
   form.addEventListener('input', () => { readCustom(); showDirty(); });
   enter.addEventListener('change', () => renderShortcuts(input('keyboard-shortcuts'), enter.checked));
-
-  async function manageKey(providerId: ProviderId, action: () => ReturnType<DesktopApi['replaceProviderKey']>): Promise<void> {
-    if (!state || busy) return;
-    const label = providerDisplayName(providerId);
-    setBusy(true);
-    notice.textContent = '';
-    try {
-      const result = await action();
-      if (result.state) sync(result.state);
-      else {
-        const providerKeys = { ...state.providerKeys, [providerId]: result.status };
-        sync({ ...state, nvidiaKey: providerKeys.nvidia ?? state.nvidiaKey, providerKeys });
-      }
-      notice.textContent = result.error ?? '';
-    } catch {
-      notice.textContent = `Could not update the ${label} API key.`;
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function testConnection(providerId: ProviderId): Promise<void> {
-    if (!state || busy) return;
-    const label = providerDisplayName(providerId);
-    setBusy(true);
-    notice.textContent = `Testing ${label} connection and loading models...`;
-    try {
-      const result = await desktop.testProvider(providerId);
-      if (result.state) sync(result.state);
-      notice.textContent = result.ok && result.status
-        ? `${label} connected: ${result.status.total} models loaded (${result.status.freeCount} free).`
-        : result.error ?? `Could not connect to ${label}.`;
-    } catch {
-      notice.textContent = `Could not connect to ${label}.`;
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function addCustomProvider(): Promise<void> {
-    if (!state || busy) return;
-    setBusy(true);
-    notice.textContent = '';
-    try {
-      const result = await desktop.addProvider({
-        presetId: addProviderPreset.value,
-        name: addProviderName.value,
-        baseUrl: addProviderUrl.value,
-      });
-      if (!result.ok || !result.state) {
-        notice.textContent = result.error ?? 'Could not add the AI provider.';
-        return;
-      }
-      if (result.provider) selectedKeyProviderId = result.provider.id;
-      addProviderPanel.hidden = true;
-      sync(result.state);
-      notice.textContent = result.provider
-        ? `${result.provider.name} added. Click Enter API key to save your key and load models.`
-        : 'Provider added.';
-    } catch {
-      notice.textContent = 'Could not add the AI provider.';
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  providerKeySelect.onchange = () => {
-    selectedKeyProviderId = providerKeySelect.value;
-    renderKeySection();
-  };
-  toggleAddProvider.onclick = () => {
-    addProviderPanel.hidden = !addProviderPanel.hidden;
-    if (!addProviderPanel.hidden) {
-      syncPresetOptions();
-      applyPresetFields();
-      addProviderName.focus();
-    }
-  };
-  cancelAddProviderBtn.onclick = () => {
-    addProviderPanel.hidden = true;
-  };
-  addProviderPreset.onchange = () => {
-    applyPresetFields();
-  };
-  for (const field of [addProviderName, addProviderUrl]) {
-    field.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        void addCustomProvider();
-      }
-    });
-  }
-  saveProviderBtn.onclick = () => void addCustomProvider();
-  removeProviderBtn.onclick = async () => {
-    if (!state || busy) return;
-    const providerId = selectedKeyProviderId;
-    const label = providerDisplayName(providerId);
-    setBusy(true);
-    notice.textContent = '';
-    try {
-      const result = await desktop.removeProvider(providerId);
-      if (result.state) {
-        selectedKeyProviderId = 'nvidia';
-        selectedModelId = result.state.chat.model;
-        sync(result.state);
-        notice.textContent = `${label} removed.`;
-      } else if (result.error) {
-        notice.textContent = result.error;
-      }
-    } catch {
-      notice.textContent = `Could not remove ${label}.`;
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  replaceProviderKeyBtn.onclick = () => void manageKey(selectedKeyProviderId, () => desktop.replaceProviderKey(selectedKeyProviderId));
-  testProviderKeyBtn.onclick = () => void testConnection(selectedKeyProviderId);
-  removeProviderKeyBtn.onclick = () => void manageKey(selectedKeyProviderId, () => desktop.removeProviderKey(selectedKeyProviderId));
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -584,7 +251,7 @@ export function setupSettingsCenter(desktop: DesktopApi, applied: (state: Deskto
       if (!changedMemory || draft() !== initialDraft) {
         applied(await desktop.saveSettings({
           compactLayout: compact.checked, sendWithEnter: enter.checked, theme: theme.value as 'dark' | 'light' | 'system',
-          chat: { mode: state.chat.mode, model: (selectedModelId || state.chat.model) as ChatSettings['model'] },
+          chat: { mode: state.chat.mode, model: (providers.selectedModel() || state.chat.model) as ChatSettings['model'] },
           agent: { profile: shownProfile, custom: values },
           approval: getPolicy(),
         }));

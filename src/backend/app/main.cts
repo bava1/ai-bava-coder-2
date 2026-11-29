@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, nativeTheme, safeStorage, screen } from 'el
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import type { DesktopState, ExecutionPhase } from '../../shared/contracts/desktop-api.cjs';
+import type { DesktopState, ExecutionPhase, ProviderHealth } from '../../shared/contracts/desktop-api.cjs';
 import type { AppConfirmation } from '../../shared/types/chat.cjs';
 import type { ProviderId } from '../../shared/types/provider.cjs';
 import { AgentCore } from '../agent/core/agent-core.cjs';
@@ -29,6 +29,7 @@ import { registerChatIpc } from './ipc/chat-ipc.cjs';
 import { registerDesktopIpc } from './ipc/desktop-ipc.cjs';
 import type { AppIpcContext } from './ipc/ipc-context.cjs';
 import { registerProviderIpc } from './ipc/provider-ipc.cjs';
+import { checkProvidersOnStartup } from './ipc/provider-sync.cjs';
 import { registerWorkspaceIpc } from './ipc/workspace-ipc.cjs';
 import { registerAppProtocol } from './protocol.cjs';
 import { loadInitialPage } from './window-startup.cjs';
@@ -45,7 +46,7 @@ function registerIpc(
   catalog: ProviderCatalogStore,
   providerRegistry: ProviderRegistryStore,
   view: WindowState,
-): ApprovalWindow {
+): { approvalWindow: ApprovalWindow; ctx: AppIpcContext } {
   const provider = new OpenAiProvider(
     fetch,
     120_000,
@@ -95,6 +96,8 @@ function registerIpc(
         throw error;
       }));
 
+  const providerHealth = new Map<ProviderId, ProviderHealth>();
+
   const snapshot = async (): Promise<DesktopState> => {
     const providerList = providerRegistry.list();
     const providerIds = providerList.map((item) => item.id);
@@ -107,6 +110,18 @@ function registerIpc(
     const modelCatalog = catalog.entries(providerIds);
     const modelLabels = catalog.labels(providerIds);
     const workspaceModels = catalog.workspaceMap(providerIds);
+    const connections = catalog.connections(providerIds);
+    const healthRecord: Record<string, ProviderHealth> = Object.fromEntries(
+      providerIds.map((id) => {
+        const tracked = providerHealth.get(id);
+        if (tracked) return [id, tracked];
+        const keySaved = Boolean(providerKeys[id]?.saved);
+        const conn = connections[id];
+        if (!keySaved) return [id, { status: 'idle' } satisfies ProviderHealth];
+        if (conn) return [id, { status: 'connected', checkedAt: conn.checkedAt } satisfies ProviderHealth];
+        return [id, { status: 'idle' } satisfies ProviderHealth];
+      }),
+    );
     const resolvedWorkspaceModel = workspaceModels[chatState.model] ??
       selectWorkspaceModel(chatState.model, true, new Map([[chatState.model, catalog.resolve(chatState.model)]]));
     return {
@@ -117,7 +132,8 @@ function registerIpc(
       providers: providerRegistry.summaries(),
       nvidiaKey: providerKeys.nvidia!,
       providerKeys,
-      providerConnections: catalog.connections(providerIds),
+      providerConnections: connections,
+      providerHealth: healthRecord,
       agent,
       approval: policy.status(currentWorkspace()),
       panels: view.panels,
@@ -225,6 +241,7 @@ function registerIpc(
     approvals,
     removingProviders: new Set<ProviderId>(),
     providerRefreshes: new Map<ProviderId, AbortController>(),
+    providerHealth,
     currentWorkspace,
     isClosing: () => closing,
     isChoosingWorkspace: () => choosingWorkspace,
@@ -310,7 +327,7 @@ function registerIpc(
   registerWorkspaceIpc(ctx);
   registerProviderIpc(ctx);
   registerChatIpc(ctx);
-  return approvals.window;
+  return { approvalWindow: approvals.window, ctx };
 }
 
 async function openWindow(): Promise<void> {
@@ -344,7 +361,7 @@ async function openWindow(): Promise<void> {
   window.webContents.session.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
   window.webContents.session.setPermissionCheckHandler(() => false);
   registerAppProtocol(join(__dirname, '..', '..', 'renderer'), join(__dirname, '..', '..', 'shared'));
-  const approvalWindow = registerIpc(window, store, credentials, catalog, providerRegistry, view);
+  const { approvalWindow, ctx } = registerIpc(window, store, credentials, catalog, providerRegistry, view);
   const focusMainWindow = () => {
     if (window.isDestroyed()) return;
     if (window.isMinimized()) window.restore();
@@ -357,6 +374,7 @@ async function openWindow(): Promise<void> {
   if (!window.isDestroyed()) {
     if (view.maximized) window.maximize();
     view.bind(window, view.bounds && bounds);
+    void checkProvidersOnStartup(ctx);
   }
 }
 

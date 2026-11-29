@@ -571,3 +571,39 @@ test('applies model output caps and retries no-tool requests before accepting te
   });
   assert.equal(badRequests, 1);
 });
+
+test('resolves active provider and live health status for Settings and Chat picker', async () => {
+  const { providerOfModelId, resolveProviderHealth } = await import('../dist/renderer/provider-settings.mjs');
+  const sampleState = {
+    modelCatalog: [
+      { id: nvidiaModelsOrFallback(), provider: 'nvidia' },
+      { id: baiduFree, provider: 'openrouter' },
+    ],
+    providerKeys: {
+      nvidia: { saved: true, availability: 'available' },
+      openrouter: { saved: false, availability: 'available' },
+      custom: { saved: true, availability: 'available' },
+    },
+    providerConnections: {
+      nvidia: { total: 10, freeCount: 10, checkedAt: 1000 },
+    },
+    providerHealth: {
+      custom: { status: 'error', checkedAt: 2000, error: 'Unauthorized' },
+    },
+  };
+  assert.equal(providerOfModelId(baiduFree, sampleState), 'openrouter');
+  assert.equal(providerOfModelId('custom:my-model'), 'custom');
+  assert.equal(providerOfModelId('meta/llama-3.3-70b-instruct'), 'nvidia');
+  assert.deepEqual(resolveProviderHealth(sampleState, 'nvidia'), { status: 'connected', checkedAt: 1000 });
+  assert.deepEqual(resolveProviderHealth(sampleState, 'openrouter'), { status: 'idle' });
+  assert.deepEqual(resolveProviderHealth(sampleState, 'custom'), { status: 'error', checkedAt: 2000, error: 'Unauthorized' });
+  function nvidiaModelsOrFallback() {
+    return aiModels[0] ?? 'nvidia/nemotron-3.5-flash';
+  }
+});
+
+test('cleanModelLabel strips provider and capability suffixes for chat pill and lists', async () => {
+  const { cleanModelLabel } = await import('../dist/renderer/provider-settings.mjs');
+  assert.equal(cleanModelLabel('Gemini 3.8 Flash (Google Gemini · Tools · Vision)', 'Google Gemini'), 'Gemini 3.8 Flash');
+  assert.equal(cleanModelLabel('Nemotron 3.5 Lightning 30B (NVIDIA)', 'NVIDIA'), 'Nemotron 3.5 Lightning 30B');
+});

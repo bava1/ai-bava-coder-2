@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { IpcRendererEvent } from 'electron';
-import type { ChatDelta, DesktopApi, ExecutionPhase, FilesChanged } from '../../../shared/contracts/desktop-api.cjs';
+import type { ChatDelta, DesktopApi, DesktopState, ExecutionPhase, FilesChanged } from '../../../shared/contracts/desktop-api.cjs';
 import type { AgentEvent } from '../../../shared/types/agent.cjs';
 import type { TestRunResult } from '../../../shared/types/agent.cjs';
 import type { AppConfirmation, ChatAccepted, ChatIdentity } from '../../../shared/types/chat.cjs';
@@ -39,6 +39,12 @@ const desktop: DesktopApi = {
     return () => ipcRenderer.removeListener('desktop:test-run', listener);
   },
   saveSettings: (settings) => ipcRenderer.invoke('desktop:save-settings', settings),
+  selectModel: (model) => ipcRenderer.invoke('desktop:select-model', model),
+  onProviderHealthChanged: (callback) => {
+    const listener = (_event: IpcRendererEvent, state: DesktopState) => callback(state);
+    ipcRenderer.on('desktop:providers-updated', listener);
+    return () => ipcRenderer.removeListener('desktop:providers-updated', listener);
+  },
   replaceNvidiaKey: () => ipcRenderer.invoke('desktop:replace-nvidia-key'),
   removeNvidiaKey: () => ipcRenderer.invoke('desktop:remove-nvidia-key'),
   replaceProviderKey: (provider) => ipcRenderer.invoke('desktop:replace-provider-key', provider),

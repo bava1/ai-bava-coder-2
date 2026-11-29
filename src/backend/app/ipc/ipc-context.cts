@@ -1,5 +1,5 @@
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
-import type { DesktopState, ExecutionPhase } from '../../../shared/contracts/desktop-api.cjs';
+import type { DesktopState, ExecutionPhase, ProviderHealth } from '../../../shared/contracts/desktop-api.cjs';
 import type { AppConfirmation, ChatMode, ChatTarget } from '../../../shared/types/chat.cjs';
 import type { ProviderId } from '../../../shared/types/provider.cjs';
 import type { CodingManager } from '../../agent/coding/coding-manager.cjs';
@@ -34,6 +34,7 @@ export interface AppIpcContext {
   readonly approvals: ApprovalCoordinator;
   readonly removingProviders: Set<ProviderId>;
   readonly providerRefreshes: Map<ProviderId, AbortController>;
+  readonly providerHealth: Map<ProviderId, ProviderHealth>;
   currentWorkspace(): string | null;
   isClosing(): boolean;
   isChoosingWorkspace(): boolean;

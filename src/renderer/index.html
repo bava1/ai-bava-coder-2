@@ -79,9 +79,24 @@
           <div class="composer-footer">
             <div class="composer-start">
               <button id="attach-files" class="icon-button" type="button" data-icon="add" data-tooltip="Add attachments" aria-label="Add attachments" aria-haspopup="menu" aria-expanded="false"></button>
-              <div class="model-indicator">
-              <span class="model-symbol" aria-hidden="true">◈</span>
-              <strong id="active-model">Demo</strong>
+              <div class="model-picker-wrap">
+                <button id="model-picker" class="model-picker" type="button" aria-haspopup="listbox" aria-expanded="false" title="Switch model">
+                  <span id="active-model-dot" class="provider-dot" data-status="idle" aria-hidden="true"></span>
+                  <span id="active-provider-label" class="active-provider-label" hidden></span>
+                  <strong id="active-model">Demo</strong>
+                  <span class="model-caret" aria-hidden="true">▾</span>
+                </button>
+                <div id="chat-model-popover" class="model-popover" role="dialog" aria-label="Select model" hidden>
+                  <div class="model-popover-header">
+                    <span id="chat-popover-provider" class="model-popover-title"></span>
+                    <button id="chat-popover-settings" class="button button-quiet" type="button">Providers…</button>
+                  </div>
+                  <div class="model-popover-filters">
+                    <input id="chat-model-search" type="search" placeholder="Filter models…" aria-label="Filter models">
+                    <label class="model-popover-free"><input id="chat-model-free-only" type="checkbox"> Free</label>
+                  </div>
+                  <div id="chat-popover-list" class="model-popover-list" role="listbox" aria-label="Provider models"></div>
+                </div>
               </div>
             </div>
             <div class="chat-actions">
@@ -228,18 +243,60 @@
             <dl class="setting-facts"><div><dt>Theme</dt><dd>Dark</dd></div></dl>
           </section>
           <section id="settings-providers" class="settings-section" aria-labelledby="heading-providers" hidden>
-            <h3 id="heading-providers">AI Providers</h3>
-            <p>Configure OpenAI-compatible AI providers and choose a model for AI Chat and Workspace analysis.</p>
-            <div class="settings-fields">
-              <div class="model-filter-row">
-                <label>Provider<select id="model-provider-filter">
-                  <option value="all">All providers</option>
-                </select></label>
-                <label>Search<input id="model-filter" type="search" placeholder="Filter by name (e.g. gemini, ernie, free)..."></label>
+            <div class="providers-section-header">
+              <div>
+                <h3 id="heading-providers">AI Providers</h3>
+                <p>Select a provider to check its key, connection status, and available models.</p>
               </div>
+              <button id="toggle-add-provider" class="button button-secondary" type="button">+ Add Provider</button>
+            </div>
+            <div id="active-provider-banner" class="provider-active-banner" role="status"></div>
+            <div id="provider-cards" class="provider-cards" role="tablist" aria-label="Configured AI Providers"></div>
+            <div id="add-provider-panel" class="add-provider-panel" hidden>
+              <div class="add-provider-grid">
+                <label>Preset
+                  <select id="add-provider-preset"></select>
+                </label>
+                <label>Provider name
+                  <input id="add-provider-name" type="text" maxlength="40" placeholder="e.g. Google Gemini">
+                </label>
+              </div>
+              <label>Base URL (HTTPS OpenAI-compatible)
+                <input id="add-provider-url" type="url" maxlength="300" placeholder="https://generativelanguage.googleapis.com/v1beta/openai">
+              </label>
+              <p class="provider-url-hint">Presets prefill the Base URL. Endpoints use <code>/chat/completions</code> and <code>/models</code>.</p>
+              <div class="key-actions">
+                <button id="save-provider" class="button button-primary" type="button">Add Provider</button>
+                <button id="cancel-add-provider" class="button button-quiet" type="button">Cancel</button>
+              </div>
+            </div>
+            <div class="provider-status-card">
+              <div class="provider-status-head">
+                <div class="provider-status-title-row">
+                  <span id="provider-status-dot" class="provider-dot" data-status="idle" aria-hidden="true"></span>
+                  <strong id="selected-provider-title">Provider</strong>
+                  <span id="selected-provider-badge" class="provider-health-badge" data-status="idle">Not checked</span>
+                </div>
+                <button id="remove-provider" class="button button-quiet" type="button">Remove</button>
+              </div>
+              <p id="selected-provider-url" class="provider-endpoint-meta"></p>
+              <p id="provider-key-status" role="status"></p>
+              <div class="key-actions">
+                <button id="replace-provider-key" class="button button-secondary" type="button">Enter API key</button>
+                <button id="test-provider-key" class="button button-secondary" type="button">Check Connection</button>
+                <button id="remove-provider-key" class="button button-quiet" type="button">Remove API key</button>
+              </div>
+              <p class="provider-immediate-note">Provider and key changes take effect immediately and remain in effect if you cancel Settings.</p>
+            </div>
+            <div class="settings-fields">
               <div class="model-filter-bar">
-                <label class="model-checkbox"><input id="model-free-only" type="checkbox"> Free models only</label>
-                <span id="model-count" class="model-count"></span>
+                <label class="model-search-label">Models for <span id="viewed-provider-models-name">provider</span>
+                  <input id="model-filter" type="search" placeholder="Filter by name (e.g. gemini, ernie, free)...">
+                </label>
+                <div class="model-filter-meta">
+                  <label class="model-checkbox"><input id="model-free-only" type="checkbox"> Free models only</label>
+                  <span id="model-count" class="model-count"></span>
+                </div>
               </div>
               <div id="model-list" class="model-list" role="listbox" aria-label="AI Chat model"></div>
             </div>
@@ -248,43 +305,6 @@
               <div><dt>Workspace agent model</dt><dd id="settings-agent-model"></dd></div>
             </dl>
             <p>AI Chat sends messages and recent chat history to the selected provider. Inspect Workspace and Coding Agent also send selected Workspace excerpts.</p>
-            <div class="key-settings">
-              <div class="provider-key-header">
-                <label class="provider-select-label">Provider &amp; API key
-                  <select id="provider-key-select"></select>
-                </label>
-                <div class="provider-manage-actions">
-                  <button id="toggle-add-provider" class="button button-secondary" type="button">+ Add Provider</button>
-                  <button id="remove-provider" class="button button-quiet" type="button">Remove</button>
-                </div>
-              </div>
-              <div id="add-provider-panel" class="add-provider-panel" hidden>
-                <div class="add-provider-grid">
-                  <label>Preset
-                    <select id="add-provider-preset"></select>
-                  </label>
-                  <label>Provider name
-                    <input id="add-provider-name" type="text" maxlength="40" placeholder="e.g. Google Gemini">
-                  </label>
-                </div>
-                <label>Base URL (HTTPS OpenAI-compatible)
-                  <input id="add-provider-url" type="url" maxlength="300" placeholder="https://generativelanguage.googleapis.com/v1beta/openai">
-                </label>
-                <p class="provider-url-hint">Presets prefill the Base URL. Endpoints use <code>/chat/completions</code> and <code>/models</code>.</p>
-                <div class="key-actions">
-                  <button id="save-provider" class="button button-primary" type="button">Add Provider</button>
-                  <button id="cancel-add-provider" class="button button-quiet" type="button">Cancel</button>
-                </div>
-              </div>
-              <p id="selected-provider-url" class="provider-endpoint-meta"></p>
-              <p id="provider-key-status" role="status"></p>
-              <div class="key-actions">
-                <button id="replace-provider-key" class="button button-secondary" type="button">Enter API key</button>
-                <button id="test-provider-key" class="button button-secondary" type="button">Test &amp; Load Models</button>
-                <button id="remove-provider-key" class="button button-quiet" type="button">Remove API key</button>
-              </div>
-              <p>Provider and key changes take effect immediately and remain in effect if you cancel Settings.</p>
-            </div>
           </section>
           <section id="settings-agent" class="settings-section" aria-labelledby="heading-agent" hidden>
             <h3 id="heading-agent">Agent &amp; Limits</h3>

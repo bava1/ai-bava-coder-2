@@ -50,6 +50,14 @@ export type ProviderConnectionStatus = {
   toolCount: number;
 } | null;
 
+export type ProviderHealthState = 'idle' | 'checking' | 'connected' | 'error';
+
+export interface ProviderHealth {
+  status: ProviderHealthState;
+  checkedAt?: number;
+  error?: string;
+}
+
 export interface ProviderSummary {
   id: ProviderId;
   name: string;
@@ -127,6 +135,7 @@ export interface DesktopState extends DesktopPreferences {
   nvidiaKey: NvidiaKeyStatus;
   providerKeys: Record<string, NvidiaKeyStatus>;
   providerConnections: Record<string, ProviderConnectionStatus>;
+  providerHealth?: Record<string, ProviderHealth>;
   agent: AgentSettings;
   approval: ApprovalStatus;
   panels: PanelWidths;
@@ -177,6 +186,8 @@ export interface DesktopApi {
   undoCodingChanges(): Promise<boolean>;
   onTestRun(callback: (result: TestRunResult & ChatIdentity) => void): () => void;
   saveSettings(settings: ApplicationSettings & { chat?: ChatSettings; agent?: AgentSettings; approval?: ApprovalSettings }): Promise<DesktopState>;
+  selectModel(model: AiModel): Promise<DesktopState>;
+  onProviderHealthChanged(callback: (state: DesktopState) => void): () => void;
   replaceNvidiaKey(): Promise<NvidiaKeyResult>;
   removeNvidiaKey(): Promise<NvidiaKeyResult>;
   replaceProviderKey(provider: ProviderId): Promise<NvidiaKeyResult>;

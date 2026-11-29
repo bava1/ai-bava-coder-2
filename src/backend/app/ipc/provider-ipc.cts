@@ -2,35 +2,13 @@ import { dialog, ipcMain } from 'electron';
 import type { NvidiaKeyResult, ProviderMutationResult, ProviderTestResult } from '../../../shared/contracts/desktop-api.cjs';
 import type { ProviderId } from '../../../shared/types/provider.cjs';
 import { ChatError, isRecord } from '../../../shared/utils/errors.cjs';
-import { defaultAiModel, testProviderConnection } from '../../providers/ai-provider.cjs';
+import { defaultAiModel, isValidModelId, providerOfModel } from '../../providers/ai-provider.cjs';
 import { promptForProviderKey } from '../windows-key-prompt.cjs';
 import type { AppIpcContext } from './ipc-context.cjs';
+import { syncProviderCatalog } from './provider-sync.cjs';
 
 export function registerProviderIpc(ctx: AppIpcContext): void {
   let changingKey = false;
-
-  async function syncProviderCatalog(providerId: ProviderId): Promise<void> {
-    const target = ctx.providerRegistry.get(providerId);
-    if (!target || ctx.removingProviders.has(providerId)) throw new ChatError('Select a configured AI provider.');
-    ctx.providerRefreshes.get(providerId)?.abort();
-    const refresh = new AbortController();
-    ctx.providerRefreshes.set(providerId, refresh);
-    const isCurrent = () =>
-      !refresh.signal.aborted &&
-      ctx.providerRefreshes.get(providerId) === refresh &&
-      !ctx.removingProviders.has(providerId) &&
-      Boolean(ctx.providerRegistry.get(providerId));
-    try {
-      const key = await ctx.credentials.read(target.id, target.name);
-      if (!key) throw new ChatError(`Add an ${target.name} API key first.`);
-      refresh.signal.throwIfAborted();
-      const result = await testProviderConnection(target, key, AbortSignal.any([refresh.signal, AbortSignal.timeout(25_000)]));
-      await ctx.catalog.saveProvider(target.id, result.models, result.checkedAt, isCurrent);
-      if (!isCurrent()) throw new ChatError('This catalog refresh was superseded.');
-    } finally {
-      if (ctx.providerRefreshes.get(providerId) === refresh) ctx.providerRefreshes.delete(providerId);
-    }
-  }
 
   async function manageKey(providerId: ProviderId, action: () => Promise<string | undefined>): Promise<NvidiaKeyResult> {
     const target = ctx.providerRegistry.get(providerId);
@@ -69,7 +47,7 @@ export function registerProviderIpc(ctx: AppIpcContext): void {
         await keyStore.replace(key);
         ctx.runs.stop();
         try {
-          await syncProviderCatalog(target.id);
+          await syncProviderCatalog(ctx, target.id);
         } catch (error) {
           return error instanceof ChatError ? error.message : `Key saved, but could not load ${providerName} models.`;
         }
@@ -95,6 +73,7 @@ export function registerProviderIpc(ctx: AppIpcContext): void {
       if (confirmation.response === 1) {
         ctx.providerRefreshes.get(providerId)?.abort();
         await keyStore.remove();
+        ctx.providerHealth.set(providerId, { status: 'idle' });
         ctx.runs.stop();
       }
       return undefined;
@@ -131,15 +110,37 @@ export function registerProviderIpc(ctx: AppIpcContext): void {
     if (!target) throw new ChatError('Select a configured AI provider.');
     const providerId = target.id;
     try {
-      await syncProviderCatalog(providerId);
+      await syncProviderCatalog(ctx, providerId);
       const state = await ctx.snapshot();
       return { ok: true, status: state.providerConnections[providerId], state };
     } catch (error) {
+      const state = await ctx.snapshot().catch(() => undefined);
       return {
         ok: false,
         status: ctx.catalog.connections([providerId])[providerId] ?? null,
         error: error instanceof ChatError ? error.message : `Could not connect to ${target.name}.`,
+        ...(state ? { state } : {}),
       };
+    }
+  });
+
+  ipcMain.handle('desktop:select-model', async (event, ...args: unknown[]) => {
+    ctx.validate(event, args, 1);
+    if (ctx.isSavingSettings() || ctx.isChoosingWorkspace()) {
+      throw new ChatError('Wait for the pending settings operation to finish.');
+    }
+    const model = args[0];
+    if (!isValidModelId(model)) throw new ChatError('Select a supported AI model.');
+    const providerId = providerOfModel(model);
+    if (!ctx.providerRegistry.get(providerId) || ctx.removingProviders.has(providerId)) {
+      throw new ChatError('The selected provider is unavailable. Choose another model in Settings.');
+    }
+    ctx.setSavingSettings(true);
+    try {
+      await ctx.store.setChatModel(model);
+      return await ctx.snapshot();
+    } finally {
+      ctx.setSavingSettings(false);
     }
   });
 
@@ -153,6 +154,7 @@ export function registerProviderIpc(ctx: AppIpcContext): void {
         name: typeof args[0].name === 'string' ? args[0].name : '',
         ...(typeof args[0].baseUrl === 'string' && { baseUrl: args[0].baseUrl }),
       });
+      ctx.providerHealth.set(added.id, { status: 'idle' });
       const state = await ctx.snapshot();
       const summary = state.providers.find((item) => item.id === added.id);
       return { ok: true, ...(summary ? { provider: summary } : {}), state };
@@ -183,6 +185,7 @@ export function registerProviderIpc(ctx: AppIpcContext): void {
       if (confirmation.response !== 1) return { ok: false };
       if (changingKey || ctx.isSavingSettings()) return { ok: false, error: 'Wait for the pending settings operation to finish.' };
       ctx.providerRefreshes.get(target.id)?.abort();
+      ctx.providerHealth.delete(target.id);
       ctx.runs.stop();
       await ctx.credentials.remove(target.id);
       await ctx.catalog.removeProvider(target.id);

@@ -92,7 +92,7 @@ export async function testProviderConnection(
 
     const topProvider = isRecord(item.top_provider) ? item.top_provider : undefined;
     const contextLength = positiveTokens(item.context_length) ?? positiveTokens(item.context_window) ??
-      positiveTokens(item.inputTokenLimit) ?? positiveTokens(topProvider?.context_length);
+      positiveTokens(item.max_context_length) ?? positiveTokens(item.inputTokenLimit) ?? positiveTokens(topProvider?.context_length);
     const maxOutputTokens = positiveTokens(item.max_completion_tokens) ?? positiveTokens(item.max_output_tokens) ??
       positiveTokens(item.outputTokenLimit) ?? positiveTokens(topProvider?.max_completion_tokens);
     const limits = { ...(contextLength && { contextLength }), ...(maxOutputTokens && { maxOutputTokens }) };

@@ -149,3 +149,17 @@ test('keeps only completed conversation turns and makes Stop and Retry safe', as
   assert.match((await missingKey.start(request, ai, () => {})).message, /Add an NVIDIA API key/);
   assert.equal(seen.length, 3);
 });
+
+test('setChatModel persists selected model without disturbing settings or mode', async (t) => {
+  const dir = await testDirectory(t);
+  const path = join(dir, 'desktop-state.json');
+  const store = new StateStore(path);
+  await store.load();
+  await store.setSettings(preferences, { mode: 'ai', model: nvidiaModels[0] });
+  await store.setChatModel(nvidiaModels[1]);
+  assert.deepEqual(store.chatSettings(), { mode: 'ai', model: nvidiaModels[1] });
+  const reloaded = new StateStore(path);
+  await reloaded.load();
+  assert.deepEqual(reloaded.chatSettings(), { mode: 'ai', model: nvidiaModels[1] });
+  assert.deepEqual((await reloaded.snapshot()).settings, preferences);
+});

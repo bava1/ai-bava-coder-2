@@ -2,6 +2,7 @@ import type {
   ApplicationSettings, ChatSettings, DesktopApi, DesktopState, WorkspaceState,
 } from '../shared/contracts/desktop-api.cjs';
 import type { AgentUsage } from '../shared/types/agent.cjs';
+import type { AiModel } from '../shared/types/provider.cjs';
 import type { ChatApproval, ChatAttempt, ChatIdentity, ChatLibrary, ChatMode, ChatTarget, ChatTurnRecord, ContextSource,
   ProjectChatRequest } from '../shared/types/chat.cjs';
 import type { ExecutionPhase } from '../shared/contracts/desktop-api.cjs';
@@ -11,6 +12,7 @@ import { setupProjectExplorer } from './project-explorer.mjs';
 import { setupCodingReview } from './coding-review.mjs';
 import { renderChatMarkdown } from './chat-markdown.mjs';
 import { setupSettingsCenter } from './settings-center.mjs';
+import { cleanModelLabel, providerOfModelId, resolveProviderHealth } from './provider-settings.mjs';
 import { setupChatUx } from './chat-ux.mjs';
 import { installShortcuts, sendShortcut, setupPanelResize } from './desktop-ux.mjs';
 import { confirmDialog, iconButton, setIcon, setIconLabel, setupIcons } from './ui-controls.mjs';
@@ -58,6 +60,17 @@ const clearInput = element<HTMLButtonElement>('clear-input');
 const chatNotice = element('chat-notice');
 const agentState = element('agent-state');
 const modePicker = element<HTMLSelectElement>('chat-run-mode');
+const modelPicker = element<HTMLButtonElement>('model-picker');
+const activeModelDot = element('active-model-dot');
+const activeProviderLabel = element('active-provider-label');
+const activeModelLabel = element('active-model');
+const chatModelPopover = element<HTMLElement>('chat-model-popover');
+const chatPopoverProvider = element('chat-popover-provider');
+const chatPopoverSettings = element<HTMLButtonElement>('chat-popover-settings');
+const chatModelSearch = element<HTMLInputElement>('chat-model-search');
+const chatModelFreeOnly = element<HTMLInputElement>('chat-model-free-only');
+const chatPopoverList = element('chat-popover-list');
+const modelPickerWrap = modelPicker.closest<HTMLElement>('.model-picker-wrap')!;
 const messages = element('messages');
 const empty = element('chat-empty');
 const events = element('events');
@@ -484,12 +497,112 @@ function renderChatControls(): void {
   element('status-mode').textContent = modeLabels[mode];
   element('chat-empty-hint').textContent = mode === 'demo' ? 'Demo replies are generated locally.' : 'Send a message to the selected AI model.';
   const state = desktopState;
+  const locked = Boolean(ownRun || activeChat || !state || mode === 'demo');
+  modelPicker.disabled = locked;
+  if (locked) closeChatModelPopover();
   if (!state || mode === 'demo') {
-    element('active-model').textContent = 'Demo';
+    activeModelDot.dataset.status = 'idle';
+    activeProviderLabel.hidden = true;
+    activeProviderLabel.textContent = '';
+    activeModelLabel.textContent = 'Demo';
   } else {
-    const model = ownRun && activeChat?.model ? activeChat.model :
-      mode === 'inspect' || mode === 'coding' ? state.configuration.workspaceModel : state.chat.model;
-    element('active-model').textContent = state.configuration.modelLabels[model] ?? model;
+    const model = displayedChatModel(state, mode, ownRun);
+    const providerId = providerOfModelId(model, state);
+    const providerName = state.providers.find((p) => p.id === providerId)?.name ?? providerId;
+    const keySaved = Boolean(state.providerKeys?.[providerId]?.saved);
+    const health = resolveProviderHealth(state, providerId);
+    activeModelDot.dataset.status = keySaved ? health.status : 'idle';
+    activeProviderLabel.hidden = false;
+    activeProviderLabel.textContent = providerName;
+    activeModelLabel.textContent = cleanModelLabel(state.configuration.modelLabels[model] ?? model, providerName);
+    if (!chatModelPopover.hidden) renderChatModelPopover();
+  }
+}
+
+function displayedChatModel(state: DesktopState, mode: ChatMode, ownRun = false): string {
+  return ownRun && activeChat?.model ? activeChat.model :
+    mode === 'inspect' || mode === 'coding' ? state.configuration.workspaceModel : state.chat.model;
+}
+
+function closeChatModelPopover(): void {
+  if (chatModelPopover.hidden) return;
+  chatModelPopover.hidden = true;
+  modelPicker.setAttribute('aria-expanded', 'false');
+}
+
+function openChatModelPopover(): void {
+  if (!desktopState || modelPicker.disabled) return;
+  chatModelSearch.value = '';
+  chatModelFreeOnly.checked = false;
+  chatModelPopover.hidden = false;
+  modelPicker.setAttribute('aria-expanded', 'true');
+  renderChatModelPopover();
+  chatModelSearch.focus();
+}
+
+function renderChatModelPopover(): void {
+  const state = desktopState;
+  const current = library?.current;
+  if (!state || !current || current.mode === 'demo') {
+    closeChatModelPopover();
+    return;
+  }
+  const activeModel = displayedChatModel(state, current.mode);
+  const providerId = providerOfModelId(activeModel, state);
+  const providerName = state.providers.find((p) => p.id === providerId)?.name ?? providerId;
+  const providerModels = state.modelCatalog.filter((item) => item.provider === providerId);
+  const query = chatModelSearch.value.trim().toLowerCase();
+  const freeOnly = chatModelFreeOnly.checked;
+  const filtered = providerModels.filter((item) => {
+    if (freeOnly && !item.free) return false;
+    if (query && !item.label.toLowerCase().includes(query) && !item.id.toLowerCase().includes(query)) return false;
+    return true;
+  });
+
+  chatPopoverProvider.textContent = filtered.length === providerModels.length
+    ? `${providerName} · ${providerModels.length} models`
+    : `${providerName} · ${filtered.length} / ${providerModels.length}`;
+
+  chatPopoverList.textContent = '';
+  if (!filtered.length) {
+    const emptyMsg = document.createElement('p');
+    emptyMsg.className = 'model-empty';
+    emptyMsg.textContent = 'No models match this filter.';
+    chatPopoverList.append(emptyMsg);
+    return;
+  }
+
+  for (const item of filtered) {
+    const option = document.createElement('button');
+    option.type = 'button';
+    option.className = item.free ? 'model-option model-option--free' : 'model-option';
+    option.setAttribute('role', 'option');
+    option.setAttribute('aria-selected', String(item.id === activeModel));
+    option.title = item.id;
+
+    const name = document.createElement('span');
+    name.className = 'model-option-name';
+    name.textContent = cleanModelLabel(item.label, providerName);
+
+    const badges = document.createElement('span');
+    badges.className = 'model-badges';
+    if (item.free) {
+      const freeBadge = document.createElement('span');
+      freeBadge.className = 'model-badge model-badge--free';
+      freeBadge.textContent = 'FREE';
+      badges.append(freeBadge);
+    }
+
+    option.append(name, badges);
+    option.onclick = async () => {
+      closeChatModelPopover();
+      try {
+        renderDesktopState(await desktop.selectModel(item.id as AiModel));
+      } catch (error) {
+        chatNotice.textContent = errorText(error);
+      }
+    };
+    chatPopoverList.append(option);
   }
 }
 
@@ -975,6 +1088,31 @@ clearInput.onclick = () => {
   void flushDrafts().catch(() => undefined);
 };
 modePicker.onchange = () => void libraryUi.run({ type: 'mode', mode: modePicker.value as ChatMode }, { flush: true });
+modelPicker.onclick = () => {
+  if (chatModelPopover.hidden) openChatModelPopover();
+  else closeChatModelPopover();
+};
+chatPopoverSettings.onclick = () => {
+  closeChatModelPopover();
+  settingsCenter.open('settings-providers');
+};
+chatModelSearch.oninput = () => renderChatModelPopover();
+chatModelFreeOnly.onchange = () => renderChatModelPopover();
+document.addEventListener('pointerdown', (event) => {
+  if (!chatModelPopover.hidden && event.target instanceof Node && !modelPickerWrap.contains(event.target)) {
+    closeChatModelPopover();
+  }
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !chatModelPopover.hidden) {
+    event.preventDefault();
+    closeChatModelPopover();
+    modelPicker.focus();
+  }
+});
+desktop.onProviderHealthChanged((state) => {
+  if (!settingsCenter.busy() && !choosingWorkspace) renderDesktopState(state);
+});
 messageInput.addEventListener('input', onDraftEdit);
 messageInput.addEventListener('keydown', (event) => {
   if (!sendShortcut(event, settings.sendWithEnter)) return;
