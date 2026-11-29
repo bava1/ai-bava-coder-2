@@ -42,7 +42,7 @@ test('window close persists normal bounds, zoom, maximization and validated pane
 });
 
 test('Thinking format uses elapsed time and supports durations beyond one hour', async () => {
-  const { formatElapsed } = await import('../dist/renderer/chat-ux.mjs');
+  const { formatElapsed } = await import('../dist/frontend/modules/chat/chat-ux.mjs');
   for (const [elapsed, expected] of [[-9, '00:00'], [24_900, '00:24'], [330_123, '05:30'], [3_600_000, '01:00:00'], [90_062_001, '25:01:02']]) {
     assert.equal(formatElapsed(elapsed), expected);
   }
@@ -70,7 +70,7 @@ test('Windows startup rounding does not accumulate across window restarts', asyn
 });
 
 test('desktop shortcuts leave native edits alone and respect chat send mode', async () => {
-  const { shortcutAction, sendShortcut } = await import('../dist/renderer/desktop-ux.mjs');
+  const { shortcutAction, sendShortcut } = await import('../dist/frontend/shell/desktop-ux.mjs');
   const event = (key, options = {}) => ({ key, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, isComposing: false, ...options });
   for (const [key, action] of [['o', 'open'], [',', 'settings'], ['+', 'zoomIn'], ['-', 'zoomOut'], ['0', 'zoomReset']]) {
     assert.equal(shortcutAction(event(key, { ctrlKey: true })), action);
@@ -85,11 +85,51 @@ test('desktop shortcuts leave native edits alone and respect chat send mode', as
 });
 
 test('panel fitting prioritizes the center and preserves side preferences on larger windows', async () => {
-  const { fitPanels } = await import('../dist/renderer/desktop-ux.mjs');
+  const { fitPanels } = await import('../dist/frontend/shell/desktop-ux.mjs');
   const preferred = { workspace: 420, activity: 340 };
   assert.deepEqual(fitPanels(1320, preferred), preferred);
   const narrow = fitPanels(940, preferred);
   assert.ok(narrow.workspace + narrow.activity <= 546);
   assert.ok(narrow.activity >= 182);
   assert.ok(720 - fitPanels(720, preferred).workspace >= 392);
+});
+
+test('StateHub notifies domain subscribers and codingAgentProfile declares expected Shell slots', async () => {
+  const { StateHub } = await import('../dist/frontend/core/state-hub.mjs');
+  const { codingAgentProfile } = await import('../dist/frontend/core/agent-profile.mjs');
+
+  assert.deepEqual(codingAgentProfile.slots, ['left-panel', 'center-chat', 'right-panel', 'settings-modal']);
+  assert.deepEqual(codingAgentProfile.enabledModules, ['explorer', 'coding-review', 'settings']);
+
+  const hub = new StateHub();
+  let workspaceEvents = 0;
+  let desktopEvents = 0;
+  const notices = [];
+  const activities = [];
+  hub.subscribe('workspace', () => { workspaceEvents++; });
+  hub.subscribe('desktop', () => { desktopEvents++; });
+  hub.onNotice((msg) => notices.push(msg));
+  hub.onActivity((entry) => activities.push(entry));
+
+  const baseState = {
+    workspace: { status: 'empty' },
+    recentWorkspaces: [],
+    settings: { compactLayout: false, sendWithEnter: true },
+    storageWarning: null,
+    serversRunning: false,
+    panels: { workspace: 248, activity: 268 },
+    chat: { mode: 'coding', model: 'nvidia/nemotron-3.5-lightning-30b-a3b' },
+  };
+  hub.setDesktopState(baseState);
+  hub.setDesktopState({ ...baseState, serversRunning: true });
+  assert.equal(desktopEvents, 2);
+  assert.equal(workspaceEvents, 1);
+
+  hub.setDesktopState({ ...baseState, workspace: { status: 'ready', name: 'proj', path: 'D:\\proj' } });
+  assert.equal(workspaceEvents, 2);
+
+  hub.emitNotice('Saved');
+  hub.emitActivity('Server', 'Stopped', 'chat-1');
+  assert.deepEqual(notices, ['Saved']);
+  assert.deepEqual(activities, [{ title: 'Server', detail: 'Stopped', chatId: 'chat-1' }]);
 });

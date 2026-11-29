@@ -1,4 +1,4 @@
-import type { AppConfirmation } from '../shared/types/chat.cjs';
+import type { AppConfirmation } from '../../shared/types/chat.cjs';
 
 const paths = {
   copy: 'M9 9h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2V9Zm6 0V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h4',

@@ -1,5 +1,5 @@
-import type { DesktopApi, ExecutionPhase } from '../shared/contracts/desktop-api.cjs';
-import { iconButton, setIcon } from './ui-controls.mjs';
+import type { DesktopApi, ExecutionPhase } from '../../../shared/contracts/desktop-api.cjs';
+import { iconButton, setIcon } from '../../ui/ui-controls.mjs';
 
 export function formatElapsed(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000));

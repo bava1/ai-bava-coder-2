@@ -1,10 +1,16 @@
-import type { DesktopApi, WorkspaceState } from '../shared/contracts/desktop-api.cjs';
+import type { ExplorerService } from '../../core/adapter.mjs';
+import type { FeatureModule } from '../../core/module-contract.mjs';
+import type { WorkspaceState } from '../../../shared/contracts/desktop-api.cjs';
 
-export function setupProjectExplorer(desktop: DesktopApi): (state: WorkspaceState) => void {
+export function setupProjectExplorer(service: ExplorerService): {
+  update: (state: WorkspaceState) => void;
+  dispose: () => void;
+} {
   const tree = document.querySelector<HTMLElement>('#project-tree')!;
   const scroller = tree.closest<HTMLElement>('.workspace-content')!;
   const refresh = document.querySelector<HTMLButtonElement>('#refresh-project-files')!;
   const preview = document.querySelector<HTMLDialogElement>('#project-preview')!;
+  const closePreview = document.querySelector('#close-project-preview');
   const title = document.querySelector<HTMLElement>('#project-preview-title')!;
   const contents = document.querySelector<HTMLElement>('#project-preview-content')!;
   const next = document.querySelector<HTMLButtonElement>('#project-preview-next')!;
@@ -28,7 +34,7 @@ export function setupProjectExplorer(desktop: DesktopApi): (state: WorkspaceStat
       if (!preview.open) preview.showModal();
     }
     try {
-      const file = await desktop.previewProjectFile(path, start);
+      const file = await service.previewProjectFile(path, start);
       if (selected !== request || revision !== generation || !preview.open) return;
       const scroll = contents.scrollTop;
       contents.textContent = file.lines.map(({ line, text, truncated }) =>
@@ -51,7 +57,7 @@ export function setupProjectExplorer(desktop: DesktopApi): (state: WorkspaceStat
       if (!root) return;
       const generation = revision;
       try {
-        const action = await desktop.showContextMenu({ kind: 'project', workspace: root, path, directory });
+        const action = await service.showContextMenu({ kind: 'project', workspace: root, path, directory });
         if (generation !== revision || !node.isConnected) return;
         if (action === 'open') open();
         if (action === 'refresh') refreshTree();
@@ -64,7 +70,7 @@ export function setupProjectExplorer(desktop: DesktopApi): (state: WorkspaceStat
     versions.set(node, token);
     if (!node.hasChildNodes()) node.textContent = 'Loading…';
     try {
-      const page = await desktop.listProjectFiles(path);
+      const page = await service.listProjectFiles(path);
       if (generation !== revision || versions.get(node) !== token || !node.isConnected) return;
       const scroll = scroller.scrollTop;
       const prior = new Map([...node.children].map((child) => [(child as HTMLElement).dataset.path, child as HTMLElement]));
@@ -132,19 +138,47 @@ export function setupProjectExplorer(desktop: DesktopApi): (state: WorkspaceStat
       void showFile(selected.path, selected.start, true);
     }
   }
-  document.querySelector('#close-project-preview')?.addEventListener('click', () => preview.close());
+  const onClosePreview = () => preview.close();
+  closePreview?.addEventListener('click', onClosePreview);
   refresh.onclick = () => refreshTree();
-  desktop.onFilesChanged(({ workspace, paths }) => { if (workspace === root) refreshTree(paths); });
+  const stopFilesListener = service.onFilesChanged(({ workspace, paths }) => {
+    if (workspace === root) refreshTree(paths);
+  });
 
-  return (state) => {
-    const path = state.status === 'ready' ? state.path : null;
-    if (path === root) return;
-    root = path;
-    revision++;
-    selected = undefined;
-    if (preview.open) preview.close();
-    tree.replaceChildren();
-    refresh.hidden = !root;
-    refreshTree();
+  return {
+    update(state) {
+      const path = state.status === 'ready' ? state.path : null;
+      if (path === root) return;
+      root = path;
+      revision++;
+      selected = undefined;
+      if (preview.open) preview.close();
+      tree.replaceChildren();
+      refresh.hidden = !root;
+      refreshTree();
+    },
+    dispose() {
+      stopFilesListener();
+      closePreview?.removeEventListener('click', onClosePreview);
+      refresh.onclick = null;
+      tree.replaceChildren();
+    },
+  };
+}
+
+export function createExplorerModule(): FeatureModule {
+  return {
+    id: 'explorer',
+    slot: 'left-panel',
+    mount({ adapter, hub }) {
+      const explorer = setupProjectExplorer(adapter.explorer);
+      const stopDesktop = hub.subscribe('desktop', (state) => explorer.update(state.workspace), true);
+      return {
+        dispose() {
+          stopDesktop();
+          explorer.dispose();
+        },
+      };
+    },
   };
 }

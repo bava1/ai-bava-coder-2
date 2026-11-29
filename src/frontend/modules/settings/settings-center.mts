@@ -1,9 +1,17 @@
-import type { AgentProfile, AgentValues } from '../shared/types/agent.cjs';
-import type { ChatSettings, DesktopApi, DesktopState } from '../shared/contracts/desktop-api.cjs';
-import type { ChatLibrary, ChatTarget, ProjectMemory } from '../shared/types/chat.cjs';
-import type { ApprovalMode, ApprovalSettings, Permission } from '../shared/types/approval.cjs';
-import { renderShortcuts } from './desktop-ux.mjs';
+import type { SettingsService } from '../../core/adapter.mjs';
+import type { FeatureModule } from '../../core/module-contract.mjs';
+import type { AgentProfile, AgentValues } from '../../../shared/types/agent.cjs';
+import type { ChatSettings, DesktopState } from '../../../shared/contracts/desktop-api.cjs';
+import type { ChatLibrary, ChatTarget, ProjectMemory } from '../../../shared/types/chat.cjs';
+import type { ApprovalMode, ApprovalSettings, Permission } from '../../../shared/types/approval.cjs';
+import { renderShortcuts } from '../../shell/desktop-ux.mjs';
 import { setupProviderSettings } from './provider-settings.mjs';
+
+export interface SettingsCenterApi {
+  sync: (next: DesktopState) => void;
+  open: (category?: string) => void;
+  busy: () => boolean;
+}
 
 const descriptions: Record<AgentProfile, string> = {
   quick: 'Fast inspection and simple tasks.',
@@ -18,10 +26,10 @@ const policyDescriptions: Record<ApprovalMode, string> = {
   full: 'Allow existing tools within the current Workspace after confirming the risk in a protected window.',
 };
 
-export function setupSettingsCenter(desktop: DesktopApi, applied: (state: DesktopState) => void, project: {
+export function setupSettingsCenter(service: SettingsService, applied: (state: DesktopState) => void, project: {
   read: () => ChatLibrary | undefined;
   applied: (view: ChatLibrary) => void;
-}) {
+}): SettingsCenterApi {
   const dialog = document.querySelector<HTMLDialogElement>('#settings')!;
   const form = dialog.querySelector<HTMLFormElement>('#settings-form')!;
   const input = <T extends HTMLElement>(id: string) => form.querySelector<T>('#' + id)!;
@@ -136,7 +144,7 @@ export function setupSettingsCenter(desktop: DesktopApi, applied: (state: Deskto
       (!memoryScope || JSON.stringify(readMemory()) === initialMemory);
   }
 
-  const providers = setupProviderSettings(form, desktop, {
+  const providers = setupProviderSettings(form, service, {
     getState: () => state,
     isBusy: () => busy,
     setBusy: (value) => setBusy(value),
@@ -217,7 +225,7 @@ export function setupSettingsCenter(desktop: DesktopApi, applied: (state: Deskto
   revoke.onclick = async () => {
     if (busy) return;
     setBusy(true);
-    try { applied(await desktop.revokeApproval()); notice.textContent = 'Session permissions revoked.'; }
+    try { applied(await service.revokeApproval()); notice.textContent = 'Session permissions revoked.'; }
     catch { notice.textContent = 'Could not revoke session permissions.'; }
     finally { setBusy(false); }
   };
@@ -249,7 +257,7 @@ export function setupSettingsCenter(desktop: DesktopApi, applied: (state: Deskto
     let savingMemory = false;
     try {
       if (!changedMemory || draft() !== initialDraft) {
-        applied(await desktop.saveSettings({
+        applied(await service.saveSettings({
           compactLayout: compact.checked, sendWithEnter: enter.checked, theme: theme.value as 'dark' | 'light' | 'system',
           chat: { mode: state.chat.mode, model: (providers.selectedModel() || state.chat.model) as ChatSettings['model'] },
           agent: { profile: shownProfile, custom: values },
@@ -259,7 +267,7 @@ export function setupSettingsCenter(desktop: DesktopApi, applied: (state: Deskto
       }
       if (changedMemory) {
         savingMemory = true;
-        const result = await desktop.chatLibrary({ type: 'memory', ...changedMemory, ...memory }) as ChatLibrary;
+        const result = await service.chatLibrary({ type: 'memory', ...changedMemory, ...memory }) as ChatLibrary;
         project.applied(result);
         initialMemory = JSON.stringify(memory);
       }
@@ -272,4 +280,35 @@ export function setupSettingsCenter(desktop: DesktopApi, applied: (state: Deskto
     }
   });
   return { sync, open, busy: () => busy };
+}
+
+export function createSettingsModule(): FeatureModule<SettingsCenterApi> {
+  return {
+    id: 'settings',
+    slot: 'settings-modal',
+    mount({ container, adapter, hub, profile }) {
+      const navButtons = [...container.querySelectorAll<HTMLButtonElement>('.settings-nav button')];
+      for (const button of navButtons) {
+        const target = button.getAttribute('aria-controls');
+        if (target && !profile.settingsTabs.includes(target)) button.hidden = true;
+      }
+      const center = setupSettingsCenter(
+        adapter.settings,
+        (next) => hub.setDesktopState(next),
+        {
+          read: () => hub.library(),
+          applied: (view) => hub.notifyLibraryApplied(view),
+        },
+      );
+      const stopDesktop = hub.subscribe('desktop', (next) => center.sync(next), true);
+      const stopOpen = hub.onOpenSettings((category) => center.open(category));
+      return {
+        api: center,
+        dispose() {
+          stopDesktop();
+          stopOpen();
+        },
+      };
+    },
+  };
 }

@@ -114,8 +114,8 @@ async function run(phase) {
       assert.equal(state.workspace.status, 'empty');
       assert.equal(await evaluate('document.querySelector("#chat-run-mode").value'), 'coding');
       const code = await evaluate(`(async () => {
-        const { renderChatMarkdown } = await import('app://desktop/chat-markdown.mjs');
-        const { setupChatUx } = await import('app://desktop/chat-ux.mjs');
+        const { renderChatMarkdown } = await import('app://desktop/ui/chat-markdown.mjs');
+        const { setupChatUx } = await import('app://desktop/modules/chat/chat-ux.mjs');
         const shell = document.createElement('div');
         shell.className = 'chat';
         const fixture = shell.appendChild(document.createElement('div'));

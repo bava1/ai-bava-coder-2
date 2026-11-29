@@ -1,5 +1,8 @@
-import type { DesktopApi } from '../shared/contracts/desktop-api.cjs';
-import type { PanelWidths } from '../shared/utils/panel-layout.mjs';
+import type { DesktopApi } from '../../shared/contracts/desktop-api.cjs';
+import type { PanelWidths } from '../../shared/utils/panel-layout.mjs';
+import { fitPanels } from '../../shared/utils/panel-layout.mjs';
+
+export { fitPanels };
 
 const actions = {
   open: { label: 'Open Workspace', key: 'Ctrl+O' },
@@ -31,8 +34,8 @@ export function sendShortcut(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'shi
     (sendWithEnter || event.ctrlKey);
 }
 
-export function installShortcuts(desktop: DesktopApi): void {
-  document.addEventListener('keydown', (event) => {
+export function installShortcuts(zoomService: Pick<DesktopApi, 'zoom'>): () => void {
+  const onKeyDown = (event: KeyboardEvent) => {
     const action = shortcutAction(event);
     if (!action) {
       if (event.key === 'F5') event.preventDefault();
@@ -40,12 +43,14 @@ export function installShortcuts(desktop: DesktopApi): void {
     }
     event.preventDefault();
     if (action === 'zoomIn' || action === 'zoomOut' || action === 'zoomReset') {
-      void desktop.zoom(action === 'zoomIn' ? 1 : action === 'zoomOut' ? -1 : 0).catch(() => undefined);
+      void zoomService.zoom(action === 'zoomIn' ? 1 : action === 'zoomOut' ? -1 : 0).catch(() => undefined);
       return;
     }
     if (document.querySelector('dialog[open]') && action !== 'refresh') return;
     document.getElementById({ open: 'open-folder', settings: 'open-settings', refresh: 'refresh-project-files' }[action])?.click();
-  });
+  };
+  document.addEventListener('keydown', onKeyDown);
+  return () => document.removeEventListener('keydown', onKeyDown);
 }
 
 export function renderShortcuts(container: HTMLElement, sendWithEnter: boolean): void {
@@ -84,10 +89,7 @@ export function renderShortcuts(container: HTMLElement, sendWithEnter: boolean):
   );
 }
 
-import { fitPanels } from '../shared/utils/panel-layout.mjs';
-export { fitPanels };
-
-export function setupPanelResize(desktop: DesktopApi): (widths: PanelWidths) => void {
+export function setupPanelResize(panelService: Pick<DesktopApi, 'savePanelWidths'>): (widths: PanelWidths) => void {
   const workbench = document.querySelector<HTMLElement>('.workbench')!;
   let desired: PanelWidths = { workspace: 248, activity: 268 };
   let dragging = false;
@@ -101,7 +103,7 @@ export function setupPanelResize(desktop: DesktopApi): (widths: PanelWidths) => 
   }
   function commit(): void {
     const revision = ++saveRevision;
-    void desktop.savePanelWidths({ ...desired }).catch(() => undefined).finally(() => {
+    void panelService.savePanelWidths({ ...desired }).catch(() => undefined).finally(() => {
       if (saveRevision === revision) saveRevision = 0;
     });
   }

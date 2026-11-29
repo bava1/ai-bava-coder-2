@@ -1,9 +1,9 @@
 {
   "name": "ai-bava-coder-2",
   "productName": "AI-Bava-Coder-2",
-  "version": "0.2.3-fix.1",
-  "shortVersion": "0.2.3.1",
-  "shortVersionWindows": "0.2.3.1",
+  "version": "0.2.4",
+  "shortVersion": "0.2.4",
+  "shortVersionWindows": "0.2.4.0",
   "description": "AI-Bava-Coder-2 desktop coding agent for Windows",
   "private": true,
   "main": "dist/backend/app/main.cjs",

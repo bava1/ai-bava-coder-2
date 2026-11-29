@@ -1,8 +1,8 @@
 import type { AttachmentInfo, ChatAttachmentPreview, ChatLibrary, ChatLibraryAction,
-  ChatSearchResult, ChatTarget } from '../shared/types/chat.cjs';
-import type { DesktopApi } from '../shared/contracts/desktop-api.cjs';
-import { closeMenu, showMenu } from './popup-menu.mjs';
-import { iconButton } from './ui-controls.mjs';
+  ChatSearchResult, ChatTarget } from '../../../shared/types/chat.cjs';
+import type { DesktopApi } from '../../../shared/contracts/desktop-api.cjs';
+import { closeMenu, showMenu } from '../../ui/popup-menu.mjs';
+import { iconButton } from '../../ui/ui-controls.mjs';
 
 type TargetAction<T = ChatLibraryAction> = T extends ChatTarget ? Omit<T, keyof ChatTarget> : never;
 

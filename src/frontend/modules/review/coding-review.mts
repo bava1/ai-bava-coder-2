@@ -1,12 +1,25 @@
-import type { DesktopApi } from '../shared/contracts/desktop-api.cjs';
-import type { ChatIdentity } from '../shared/types/chat.cjs';
-import type { TestRunResult } from '../shared/types/agent.cjs';
+import type { ReviewService } from '../../core/adapter.mjs';
+import type { FeatureModule } from '../../core/module-contract.mjs';
+import type { ChatIdentity } from '../../../shared/types/chat.cjs';
+import type { TestRunResult } from '../../../shared/types/agent.cjs';
 
-export function setupCodingReview(desktop: DesktopApi, visible: (identity: ChatIdentity) => boolean,
-  notice: (message: string) => void) {
+export interface CodingReviewApi {
+  show: (chatId: string) => void;
+  diagnostics: (chatId: string) => string;
+  clear: (chatId: string) => void;
+  markChanged: (chatId: string, refresh: boolean) => void;
+}
+
+export function setupCodingReview(
+  service: ReviewService,
+  visible: (identity: ChatIdentity) => boolean,
+  notice: (message: string) => void,
+) {
   const history = document.querySelector<HTMLDialogElement>('#coding-history')!;
   const historyEntries = document.querySelector('#coding-history-entries')!;
   const historyStatus = document.querySelector('#coding-history-status')!;
+  const openHistory = document.querySelector<HTMLButtonElement>('#open-coding-history');
+  const closeHistory = document.querySelector('#close-coding-history');
   const undo = document.querySelector<HTMLButtonElement>('#undo-coding-changes')!;
   let revision = 0;
   async function showHistory(): Promise<void> {
@@ -14,7 +27,7 @@ export function setupCodingReview(desktop: DesktopApi, visible: (identity: ChatI
     undo.disabled = true;
     historyEntries.textContent = 'Loading…';
     try {
-      const entries = await desktop.codingHistory();
+      const entries = await service.codingHistory();
       if (generation !== revision || !history.open) return;
       historyEntries.textContent = '';
       if (!entries.length) historyEntries.textContent = 'No coding sessions for this Workspace.';
@@ -30,18 +43,20 @@ export function setupCodingReview(desktop: DesktopApi, visible: (identity: ChatI
       if (generation === revision) historyEntries.textContent = 'Could not open the protected history.';
     }
   }
-  document.querySelector('#open-coding-history')?.addEventListener('click', () => {
+  const onOpenHistory = () => {
     historyStatus.textContent = '';
     history.showModal();
     void showHistory();
-  });
-  document.querySelector('#close-coding-history')?.addEventListener('click', () => history.close());
+  };
+  const onCloseHistory = () => history.close();
+  openHistory?.addEventListener('click', onOpenHistory);
+  closeHistory?.addEventListener('click', onCloseHistory);
   undo.onclick = async () => {
     undo.disabled = true;
     historyStatus.textContent = '';
     history.close();
     try {
-      notice(await desktop.undoCodingChanges() ? 'Undo completed.' : 'Undo was declined.');
+      notice(await service.undoCodingChanges() ? 'Undo completed.' : 'Undo was declined.');
     } catch (failure) {
       notice(failure instanceof Error ? failure.message : 'Could not restore the previous versions.');
     }
@@ -77,14 +92,54 @@ export function setupCodingReview(desktop: DesktopApi, visible: (identity: ChatI
     if (shown !== result) output.open = false;
     shown = result;
   }
-  desktop.onTestRun((result) => {
+  const stopTestRun = service.onTestRun((result) => {
     testResults.set(result.chatId, { result, stale: false });
     if (visible(result)) show(result.chatId);
   });
-  return { show, diagnostics, clear(chatId: string) { testResults.delete(chatId); show(chatId); },
+  return {
+    show,
+    diagnostics,
+    clear(chatId: string) { testResults.delete(chatId); show(chatId); },
     markChanged(chatId: string, refresh: boolean) {
       const entry = testResults.get(chatId);
       if (entry) entry.stale = true;
       if (refresh) show(chatId);
-    } };
+    },
+    dispose() {
+      stopTestRun();
+      openHistory?.removeEventListener('click', onOpenHistory);
+      closeHistory?.removeEventListener('click', onCloseHistory);
+      undo.onclick = null;
+    },
+  };
+}
+
+export function createReviewModule(): FeatureModule<CodingReviewApi> {
+  return {
+    id: 'coding-review',
+    slot: 'right-panel',
+    mount({ adapter, hub }) {
+      const review = setupCodingReview(
+        adapter.review,
+        (identity) => hub.isVisible(identity),
+        (msg) => hub.emitNotice(msg),
+      );
+      const stopDesktop = hub.subscribe('desktop', (state) => {
+        const button = document.getElementById('open-coding-history');
+        if (button) button.hidden = state.workspace.status !== 'ready';
+      }, true);
+      const stopWorkspace = hub.subscribe('workspace', () => {
+        const output = document.getElementById('test-run-output');
+        if (output) output.hidden = true;
+      });
+      return {
+        api: review,
+        dispose() {
+          stopDesktop();
+          stopWorkspace();
+          review.dispose();
+        },
+      };
+    },
+  };
 }

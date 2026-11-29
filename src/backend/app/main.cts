@@ -360,7 +360,7 @@ async function openWindow(): Promise<void> {
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.session.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
   window.webContents.session.setPermissionCheckHandler(() => false);
-  registerAppProtocol(join(__dirname, '..', '..', 'renderer'), join(__dirname, '..', '..', 'shared'));
+  registerAppProtocol(join(__dirname, '..', '..', 'frontend'), join(__dirname, '..', '..', 'shared'));
   const { approvalWindow, ctx } = registerIpc(window, store, credentials, catalog, providerRegistry, view);
   const focusMainWindow = () => {
     if (window.isDestroyed()) return;

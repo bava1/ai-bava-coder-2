@@ -573,7 +573,7 @@ test('applies model output caps and retries no-tool requests before accepting te
 });
 
 test('resolves active provider and live health status for Settings and Chat picker', async () => {
-  const { providerOfModelId, resolveProviderHealth } = await import('../dist/renderer/provider-settings.mjs');
+  const { providerOfModelId, resolveProviderHealth } = await import('../dist/frontend/modules/settings/provider-settings.mjs');
   const sampleState = {
     modelCatalog: [
       { id: nvidiaModelsOrFallback(), provider: 'nvidia' },
@@ -603,7 +603,7 @@ test('resolves active provider and live health status for Settings and Chat pick
 });
 
 test('cleanModelLabel strips provider and capability suffixes for chat pill and lists', async () => {
-  const { cleanModelLabel } = await import('../dist/renderer/provider-settings.mjs');
+  const { cleanModelLabel } = await import('../dist/frontend/modules/settings/provider-settings.mjs');
   assert.equal(cleanModelLabel('Gemini 3.8 Flash (Google Gemini · Tools · Vision)', 'Google Gemini'), 'Gemini 3.8 Flash');
   assert.equal(cleanModelLabel('Nemotron 3.5 Lightning 30B (NVIDIA)', 'NVIDIA'), 'Nemotron 3.5 Lightning 30B');
 });

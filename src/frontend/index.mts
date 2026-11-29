@@ -6,16 +6,20 @@ import type { AiModel } from '../shared/types/provider.cjs';
 import type { ChatApproval, ChatAttempt, ChatIdentity, ChatLibrary, ChatMode, ChatTarget, ChatTurnRecord, ContextSource,
   ProjectChatRequest } from '../shared/types/chat.cjs';
 import type { ExecutionPhase } from '../shared/contracts/desktop-api.cjs';
-import { setupLibraryUi } from './chat-library-ui.mjs';
-import { closeMenu, showMenu, type MenuItem } from './popup-menu.mjs';
-import { setupProjectExplorer } from './project-explorer.mjs';
-import { setupCodingReview } from './coding-review.mjs';
-import { renderChatMarkdown } from './chat-markdown.mjs';
-import { setupSettingsCenter } from './settings-center.mjs';
-import { cleanModelLabel, providerOfModelId, resolveProviderHealth } from './provider-settings.mjs';
-import { setupChatUx } from './chat-ux.mjs';
-import { installShortcuts, sendShortcut, setupPanelResize } from './desktop-ux.mjs';
-import { confirmDialog, iconButton, setIcon, setIconLabel, setupIcons } from './ui-controls.mjs';
+import { setupLibraryUi } from './modules/chat/chat-library.mjs';
+import { closeMenu, showMenu, type MenuItem } from './ui/popup-menu.mjs';
+import { renderChatMarkdown } from './ui/chat-markdown.mjs';
+import { cleanModelLabel, providerOfModelId, resolveProviderHealth } from './modules/settings/provider-settings.mjs';
+import { setupChatUx } from './modules/chat/chat-ux.mjs';
+import { sendShortcut } from './shell/desktop-ux.mjs';
+import { confirmDialog, iconButton, setIcon, setIconLabel } from './ui/ui-controls.mjs';
+import { createDesktopAdapter } from './core/adapter.mjs';
+import { codingAgentProfile } from './core/agent-profile.mjs';
+import { StateHub } from './core/state-hub.mjs';
+import { createAppShell } from './shell/app-shell.mjs';
+import { createExplorerModule } from './modules/explorer/project-explorer.mjs';
+import { createReviewModule, type CodingReviewApi } from './modules/review/coding-review.mjs';
+import { createSettingsModule, type SettingsCenterApi } from './modules/settings/settings-center.mjs';
 
 declare global {
   interface Window {
@@ -24,21 +28,16 @@ declare global {
 }
 
 const desktop = window.desktop;
-setupIcons();
-const preferredDark = window.matchMedia('(prefers-color-scheme: dark)');
-const themeToggle = document.querySelector<HTMLButtonElement>('#toggle-theme')!;
-const stopServers = document.querySelector<HTMLButtonElement>('#stop-servers')!;
-function renderThemeToggle(): void {
-  setIcon(themeToggle, preferredDark.matches ? 'sun' : 'moon');
-  setIconLabel(themeToggle, preferredDark.matches ? 'Switch to Light' : 'Switch to Dark');
-}
-preferredDark.addEventListener('change', renderThemeToggle);
-renderThemeToggle();
-desktop.onServersChanged((running) => { stopServers.disabled = !running; });
-desktop.onAppConfirmation(confirmDialog);
-const updateExplorer = setupProjectExplorer(desktop);
-const codingReview = setupCodingReview(desktop, (identity) => isVisible(identity),
-  (message) => { chatNotice.textContent = message; });
+const adapter = createDesktopAdapter(desktop);
+const hub = new StateHub();
+const shell = createAppShell(codingAgentProfile, adapter, hub);
+shell.register(createExplorerModule());
+shell.register(createReviewModule());
+shell.register(createSettingsModule());
+shell.mountAll();
+
+const codingReview = shell.getApi<CodingReviewApi>('coding-review')!;
+const settingsCenter = shell.getApi<SettingsCenterApi>('settings')!;
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
   const match = document.getElementById(id);
@@ -49,7 +48,6 @@ function element<T extends HTMLElement = HTMLElement>(id: string): T {
 const workspaceButton = element<HTMLButtonElement>('open-folder');
 const workspacePicker = element<HTMLButtonElement>('workspace-picker');
 const workspaceNotice = element('workspace-notice');
-const appStatus = element('app-state');
 const settingsButton = element<HTMLButtonElement>('open-settings');
 const approvalIndicator = element<HTMLButtonElement>('approval-indicator');
 const composer = element<HTMLFormElement>('composer');
@@ -76,8 +74,6 @@ const empty = element('chat-empty');
 const events = element('events');
 const activityScroller = events.closest<HTMLElement>('.activity-content')!;
 const chatUx = setupChatUx(desktop, messages, (text) => { chatNotice.textContent = text; });
-const updatePanels = setupPanelResize(desktop);
-installShortcuts(desktop);
 const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
 
 let workspace: WorkspaceState = { status: 'empty' };
@@ -155,41 +151,43 @@ const libraryUi = setupLibraryUi(desktop, {
   get: () => library, apply: applyLibrary, flush: flushDrafts, notice: (text) => { chatNotice.textContent = text; },
   revealMessage,
 });
-const settingsCenter = setupSettingsCenter(desktop, (state) => {
-  stateRevision++;
-  renderDesktopState(state);
-}, { read: () => library, applied: (view) => {
+hub.setVisibleCheck(isVisible);
+hub.onNotice((text) => { chatNotice.textContent = text; });
+hub.onActivity(({ title, detail, chatId, time }) => {
+  if (!chatId || (library && library.current.id === chatId)) addActivity(title, detail, time);
+  else addBackgroundActivity(chatId, title, detail, time);
+});
+hub.onLibraryApplied((view) => {
   if (view.workspaceId === library?.workspaceId) applyLibrary(view, false, true);
-} });
-settingsButton.addEventListener('click', () => settingsCenter.open());
-approvalIndicator.addEventListener('click', () => settingsCenter.open('settings-security'));
-desktop.onApprovalActivity((entry, identity) => {
+});
+let applyingHubDesktop = false;
+hub.subscribe('desktop', (state) => {
+  if (!applyingHubDesktop) syncDesktopView(state, false);
+});
+adapter.shell.onApprovalActivity((entry, identity) => {
   if (!identity || isVisible(identity)) addActivity('Approval', entry);
   else addBackgroundActivity(identity.chatId, 'Approval', entry);
   void refreshDesktopState();
 });
 
-function setAppStatus(status: string, warning = false): void {
-  appStatus.textContent = status;
-  appStatus.parentElement?.classList.toggle('has-warning', warning);
+function renderDesktopState(state: DesktopState, focusChat = false): void {
+  stateRevision++;
+  applyingHubDesktop = true;
+  try {
+    hub.setDesktopState(state);
+  } finally {
+    applyingHubDesktop = false;
+  }
+  syncDesktopView(state, focusChat);
 }
 
-function renderDesktopState(state: DesktopState, focusChat = false): void {
-  stopServers.disabled = !state.serversRunning;
-  element('app-version').textContent = state.configuration.version;
+function syncDesktopView(state: DesktopState, focusChat = false): void {
   const previous = workspace.status === 'empty' ? null : workspace.path;
   const next = state.workspace.status === 'empty' ? null : state.workspace.path;
-  if (workspace.status !== 'empty' && (state.workspace.status === 'empty' || workspace.path !== state.workspace.path)) {
-    element('test-run-output').hidden = true;
-  }
   workspace = state.workspace;
-  updateExplorer(workspace);
-  updatePanels(state.panels);
-  element('open-coding-history').hidden = workspace.status !== 'ready';
   settings = state.settings;
   desktopState = state;
   chatSettings = state.chat;
-  settingsCenter.sync(state);
   if (previous !== next || !library || focusChat) {
     if (previous !== next) {
       rememberView();
@@ -214,15 +212,6 @@ function renderDesktopState(state: DesktopState, focusChat = false): void {
 
   const workspaceWarning = workspace.status === 'unavailable' ? 'This folder is unavailable. Choose another folder.' : '';
   workspaceNotice.textContent = [workspaceWarning, state.storageWarning].filter(Boolean).join(' ');
-  if (state.storageWarning) {
-    setAppStatus('Storage warning', true);
-  } else if (workspaceWarning) {
-    setAppStatus('Workspace unavailable', true);
-  } else {
-    setAppStatus('Ready');
-  }
-
-  document.documentElement.classList.toggle('compact', settings.compactLayout);
 }
 
 async function refreshDesktopState(): Promise<void> {
@@ -233,7 +222,7 @@ async function refreshDesktopState(): Promise<void> {
     if (revision === stateRevision && !settingsCenter.busy()) renderDesktopState(state);
   } catch (error: unknown) {
     console.error('Could not read desktop state:', error);
-    if (revision === stateRevision) setAppStatus('Desktop connection unavailable', true);
+    if (revision === stateRevision) shell.setStatus('Desktop connection unavailable', true);
   }
 }
 
@@ -250,7 +239,7 @@ async function changeWorkspace(change: () => ReturnType<DesktopApi['selectWorksp
       (result.state.workspace.status !== 'empty' && (workspace.status === 'empty' || result.state.workspace.path !== workspace.path)));
   } catch (error: unknown) {
     console.error('Could not open Workspace:', error);
-    setAppStatus('Workspace error', true);
+    shell.setStatus('Workspace error', true);
     workspaceNotice.textContent = errorText(error);
   } finally {
     choosingWorkspace = false;
@@ -322,6 +311,7 @@ function applyLibrary(value: ChatLibrary, focus = false, preserveDraft = false):
     chatNotice.textContent = '';
   }
   library = value;
+  hub.setLibrary(value);
   reportApprovalDisplay();
   const unsaved = pendingDrafts.get(value.current.id);
   if (switched || (!preserveDraft && !unsaved && messageInput.value !== value.current.draft)) {
@@ -418,16 +408,6 @@ function activityEntry(title: string, description: string, at = Date.now()): HTM
 }
 
 const copyActivity = element<HTMLButtonElement>('copy-activity');
-themeToggle.onclick = async () => {
-  themeToggle.disabled = true;
-  try { renderDesktopState(await desktop.setTheme(preferredDark.matches ? 'light' : 'dark')); }
-  catch { chatNotice.textContent = 'Could not save the appearance setting.'; }
-  finally { themeToggle.disabled = false; }
-};
-stopServers.onclick = () => {
-  void desktop.stopServers().then(() => addActivity('Development servers', 'Tracked servers stopped.'),
-    () => addActivity('Development servers', 'Could not stop tracked servers.'));
-};
 let copyActivityTimer: number | undefined;
 let copyActivityRequest = 0;
 copyActivity.onclick = async () => {
@@ -1094,7 +1074,7 @@ modelPicker.onclick = () => {
 };
 chatPopoverSettings.onclick = () => {
   closeChatModelPopover();
-  settingsCenter.open('settings-providers');
+  hub.requestSettings('settings-providers');
 };
 chatModelSearch.oninput = () => renderChatModelPopover();
 chatModelFreeOnly.onchange = () => renderChatModelPopover();

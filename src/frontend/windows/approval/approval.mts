@@ -1,5 +1,5 @@
-import type { ApprovalApi } from '../shared/contracts/approval-api.cjs';
-import type { ApprovalDecision, Review } from '../shared/types/approval.cjs';
+import type { ApprovalApi } from '../../../shared/contracts/approval-api.cjs';
+import type { ApprovalDecision, Review } from '../../../shared/types/approval.cjs';
 
 declare global { interface Window { approval: ApprovalApi; } }
 const element = (id: string) => document.getElementById('approval-' + id)!;

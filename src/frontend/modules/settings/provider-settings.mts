@@ -1,11 +1,11 @@
+import type { SettingsProviderService } from '../../core/adapter.mjs';
 import type {
-  DesktopApi,
   DesktopState,
   NvidiaKeyStatus,
   ProviderHealth,
   ProviderHealthState,
-} from '../shared/contracts/desktop-api.cjs';
-import type { AiModel, ProviderId } from '../shared/types/provider.cjs';
+} from '../../../shared/contracts/desktop-api.cjs';
+import type { AiModel, ProviderId } from '../../../shared/types/provider.cjs';
 
 export function cleanModelLabel(label: string, providerName: string): string {
   const suffixIndex = label.lastIndexOf(` (${providerName}`);
@@ -39,7 +39,7 @@ function healthLabel(status: ProviderHealthState, keySaved: boolean): string {
 
 export function setupProviderSettings(
   form: HTMLFormElement,
-  desktop: DesktopApi,
+  providersApi: SettingsProviderService,
   hooks: {
     getState: () => DesktopState | undefined;
     isBusy: () => boolean;
@@ -313,7 +313,7 @@ export function setupProviderSettings(
     render();
   }
 
-  async function manageKey(providerId: ProviderId, action: () => ReturnType<DesktopApi['replaceProviderKey']>): Promise<void> {
+  async function manageKey(providerId: ProviderId, action: () => ReturnType<SettingsProviderService['replaceProviderKey']>): Promise<void> {
     const state = hooks.getState();
     if (!state || hooks.isBusy()) return;
     const label = providerDisplayName(providerId);
@@ -341,7 +341,7 @@ export function setupProviderSettings(
     hooks.setBusy(true);
     hooks.setNotice(`Testing ${label} connection and loading models...`);
     try {
-      const result = await desktop.testProvider(providerId);
+      const result = await providersApi.testProvider(providerId);
       if (result.state) hooks.onStateChanged(result.state);
       hooks.setNotice(
         result.ok && result.status
@@ -360,7 +360,7 @@ export function setupProviderSettings(
     hooks.setBusy(true);
     hooks.setNotice('');
     try {
-      const result = await desktop.addProvider({
+      const result = await providersApi.addProvider({
         presetId: addProviderPreset.value,
         name: addProviderName.value,
         baseUrl: addProviderUrl.value,
@@ -413,7 +413,7 @@ export function setupProviderSettings(
     hooks.setBusy(true);
     hooks.setNotice('');
     try {
-      const result = await desktop.removeProvider(providerId);
+      const result = await providersApi.removeProvider(providerId);
       if (result.state) {
         selectedModelId = result.state.chat.model;
         viewedProviderId = providerOfModelId(selectedModelId, result.state);
@@ -429,9 +429,9 @@ export function setupProviderSettings(
     }
   };
 
-  replaceProviderKeyBtn.onclick = () => void manageKey(viewedProviderId, () => desktop.replaceProviderKey(viewedProviderId));
+  replaceProviderKeyBtn.onclick = () => void manageKey(viewedProviderId, () => providersApi.replaceProviderKey(viewedProviderId));
   testProviderKeyBtn.onclick = () => void testConnection(viewedProviderId);
-  removeProviderKeyBtn.onclick = () => void manageKey(viewedProviderId, () => desktop.removeProviderKey(viewedProviderId));
+  removeProviderKeyBtn.onclick = () => void manageKey(viewedProviderId, () => providersApi.removeProviderKey(viewedProviderId));
 
   return {
     render,
