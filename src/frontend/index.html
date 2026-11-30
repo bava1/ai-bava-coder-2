@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="styles/base.css">
   <link rel="stylesheet" href="styles/explorer.css">
   <link rel="stylesheet" href="styles/chat.css">
+  <link rel="stylesheet" href="styles/activity.css">
   <link rel="stylesheet" href="styles/settings.css">
   <script defer src="highlight.min.js"></script>
   <script type="module" src="app.mjs"></script>
@@ -114,7 +115,7 @@
                 <option value="inspect">Inspect Workspace</option><option value="coding">Coding Agent</option>
               </select>
               <button id="clear-input" class="icon-button" type="button" data-icon="clear" data-tooltip="Clear Input" aria-label="Clear Input"></button>
-              <button id="approval-indicator" class="icon-button approval-indicator" type="button" data-icon="settings" data-tooltip="Approval settings — Manual" aria-label="Approval settings — Manual"></button>
+              <button id="approval-indicator" class="icon-button approval-indicator" type="button" data-icon="approval" data-tooltip="Approval settings — Manual" aria-label="Approval settings — Manual"></button>
               <button id="stop-generation" class="button button-secondary" type="button" hidden>Stop</button>
               <button id="send-message" class="button button-primary" type="submit" disabled>Send <span class="button-glyph" data-icon="up" aria-hidden="true"></span></button>
             </div>
@@ -125,12 +126,20 @@
     <div class="panel-divider" data-panel="activity" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize Agent Activity" aria-valuemin="182" aria-valuemax="560"></div>
 
     <aside class="activity panel" aria-labelledby="activity-title">
-      <div class="panel-heading"><h2 id="activity-title">Agent Activity</h2>
-        <button id="copy-activity" type="button" class="icon-button" data-icon="copy" data-tooltip="Copy Diagnostics" aria-label="Copy Diagnostics"></button>
-        <button id="stop-servers" type="button" class="button button-quiet" title="Stop all development servers started by this application" disabled>Stop servers</button>
+      <div class="panel-heading activity-heading">
+        <h2 id="activity-title">Activity</h2>
+        <div class="activity-actions">
+          <button id="copy-activity" type="button" class="icon-button icon-xs" data-icon="copy" data-tooltip="Copy Diagnostics" aria-label="Copy Diagnostics"></button>
+          <button id="clear-activity" type="button" class="icon-button icon-xs" data-icon="clear" data-tooltip="Clear Activity" aria-label="Clear Activity"></button>
+          <button id="stop-servers" type="button" class="button button-quiet server-stop-btn" title="Stop all development servers started by this application" disabled>Stop servers</button>
+        </div>
       </div>
       <div class="activity-content">
-        <div class="agent-state"><span class="status-dot"></span><span id="agent-state">Ready</span></div>
+        <div class="agent-state" data-busy="false">
+          <span class="status-dot"></span>
+          <span id="agent-state">Ready</span>
+          <span id="activity-event-count" class="activity-count" hidden>0</span>
+        </div>
         <section id="agent-usage" class="agent-usage" aria-label="Agent resource usage" hidden>
           <div class="usage-heading"><h3>Resource usage</h3><span id="usage-profile"></span></div>
           <dl>
@@ -145,10 +154,14 @@
           <pre id="test-run-text"></pre>
         </details>
         <p id="copy-activity-status" class="feedback" role="status"></p>
+        <div class="activity-section-bar">
+          <span class="activity-section-title">Timeline</span>
+        </div>
+        <p id="activity-empty" class="activity-empty">No events yet in this chat.</p>
         <ol id="events" class="events" aria-label="Agent activity" aria-live="polite"></ol>
         <section class="tool-calls" aria-labelledby="tools-title">
-          <h3 id="tools-title">Tool Calls</h3>
-          <p>Workspace inspection can list, search and read project files.</p>
+          <h3 id="tools-title">Capabilities</h3>
+          <p>Inspect reads workspace files safely; Coding proposes edits, tests, and local servers.</p>
         </section>
       </div>
     </aside>

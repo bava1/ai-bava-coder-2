@@ -161,27 +161,8 @@ textarea::placeholder { color: var(--muted); }
 .inspect-option input { margin: 0; width: 16px; height: 16px; accent-color: var(--accent-fill); }
 #test-run-output { padding-block: 10px; }
 #test-run-text { max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
-.events summary { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; cursor: pointer; }
 #chat-notice:not(:empty) { margin: 0 0 8px; }
 
-.agent-state { display: flex; align-items: center; gap: 8px; font-size: 12px; }
-.agent-usage { margin-top: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--input); }
-.usage-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; color: var(--accent); font-size: 12px; }
-.usage-heading h3 { color: var(--text); }
-.agent-usage dl { margin: 6px 0 0; display: grid; gap: 6px; font-size: 11px; }
-.agent-usage dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 6px; }
-.agent-usage dt { color: var(--muted); }
-.agent-usage dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
-.agent-usage progress { grid-column: span 2; width: 100%; height: 4px; border: 0; appearance: none; accent-color: var(--accent-fill); }
-.agent-usage progress::-webkit-progress-bar { background: var(--border); border-radius: 4px; }
-.agent-usage progress::-webkit-progress-value { background: var(--accent-fill); border-radius: 4px; }
-.events { display: grid; gap: 10px; padding: 0; margin: 16px 0 0; list-style: none; }
-.events li { display: grid; gap: 2px; border-left: 2px solid var(--event-rule); padding-left: 10px; }
-.events time { color: var(--muted); font: 11px "Cascadia Mono", Consolas, monospace; }
-.events strong { font-size: 12px; font-weight: 600; }
-.events p { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; white-space: pre-wrap; }
-
-.compact .events { gap: 6px; }
 .compact .composer-box { padding: 8px; }
 .compact .composer textarea { height: 4em; }
 .compact .composer-modes { padding-block: 8px; }
@@ -189,10 +170,6 @@ textarea::placeholder { color: var(--muted); }
 @container (max-width: 440px) {
   .chat-actions { flex: 0 1 auto; min-width: 0; gap: 4px; }
   #chat-run-mode { flex: 0 1 10rem; min-width: 0; }
-}
-@media (max-width: 900px) {
-  .events { margin-top: 8px; }
-  .agent-usage dl { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
 }
 @media (max-height: 650px) {
   .composer { padding-block: 5px 8px; }

@@ -6,6 +6,7 @@ for (const relative of [
   'styles/base.css',
   'styles/explorer.css',
   'styles/chat.css',
+  'styles/activity.css',
   'styles/settings.css',
   'windows/approval/approval.html',
   'windows/approval/approval.css',

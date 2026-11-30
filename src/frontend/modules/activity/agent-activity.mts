@@ -21,6 +21,14 @@ function profileName(profile: string): string {
   return profile.charAt(0).toUpperCase() + profile.slice(1);
 }
 
+function eventKind(title: string): 'success' | 'warn' | 'run' | 'info' {
+  const lower = title.toLowerCase();
+  if (/(completed|applied|passed|verified|approved|restored|undone)/.test(lower)) return 'success';
+  if (/(failed|error|stopped|rejected|cancelled|incomplete|blocked|unavailable|could not|warning)/.test(lower)) return 'warn';
+  if (/(started|request|generating|running|inspect|coding|sending)/.test(lower)) return 'run';
+  return 'info';
+}
+
 /**
  * Right-panel activity feed, resource usage meters, and diagnostics copy control.
  */
@@ -33,11 +41,15 @@ export function createActivityModule(
     mount({ container, adapter, hub }: { container: HTMLElement; adapter: { chat: ChatService }; hub: StateHub }) {
       const el = <T extends HTMLElement = HTMLElement>(id: string) => container.querySelector<T>('#' + id)!;
       const agentState = el('agent-state');
+      const stateCard = agentState.closest<HTMLElement>('.agent-state');
+      const eventCount = container.querySelector<HTMLElement>('#activity-event-count');
+      const emptyState = container.querySelector<HTMLElement>('#activity-empty');
       const usageSection = el('agent-usage');
       const usageProfile = el('usage-profile');
       const events = el('events');
       const scroller = container.querySelector<HTMLElement>('.activity-content')!;
       const copyButton = el<HTMLButtonElement>('copy-activity');
+      const clearButton = container.querySelector<HTMLButtonElement>('#clear-activity');
       const copyStatus = el('copy-activity-status');
 
       const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
@@ -46,17 +58,36 @@ export function createActivityModule(
       let copyTimer: number | undefined;
       let copyRequest = 0;
 
+      function syncFeedMeta(): void {
+        const count = events.childElementCount;
+        if (emptyState) emptyState.hidden = count > 0;
+        if (eventCount) {
+          eventCount.hidden = count === 0;
+          eventCount.textContent = String(count);
+        }
+        if (clearButton) clearButton.disabled = count === 0;
+      }
+
+      function applyStatus(text: string): void {
+        agentState.textContent = text;
+        if (stateCard) stateCard.dataset.busy = text !== 'Ready' ? 'true' : 'false';
+      }
+
       function activityEntry(title: string, description: string, at = Date.now()): HTMLElement {
         const entry = document.createElement('li');
+        entry.dataset.kind = eventKind(title);
         const now = new Date(at);
+        const header = document.createElement('div');
+        header.className = 'event-header';
         const time = document.createElement('time');
         time.dateTime = now.toISOString();
         time.textContent = clock.format(now);
         const heading = document.createElement('strong');
         heading.textContent = title;
+        header.append(heading, time);
         const detail = document.createElement('p');
         detail.textContent = description;
-        entry.append(time, heading);
+        entry.append(header);
         if (description.includes('\n') || description.length > 200) {
           const disclosure = document.createElement('details');
           const summary = document.createElement('summary');
@@ -77,6 +108,7 @@ export function createActivityModule(
         const preserve = scroller.scrollTop > 4;
         events.prepend(entry);
         if (events.childElementCount > 150) events.lastElementChild?.remove();
+        syncFeedMeta();
         if (preserve && anchor && before !== undefined) scroller.scrollTop += anchor.getBoundingClientRect().top - before;
         else scroller.scrollTop = 0;
       }
@@ -118,6 +150,8 @@ export function createActivityModule(
       function clearView(): void {
         events.replaceChildren();
         hideUsage();
+        copyStatus.textContent = '';
+        syncFeedMeta();
       }
 
       function rememberFor(chatId: string): void {
@@ -133,9 +167,10 @@ export function createActivityModule(
         hideUsage();
         const activity = byChat.get(chatId);
         events.replaceChildren(...(activity?.entries ?? []));
+        syncFeedMeta();
         if (activity?.usage) renderUsage(activity.usage);
         scroller.scrollTop = activity?.scroll ?? 0;
-        agentState.textContent = isActiveRun ? activity?.state || 'Generating…' : 'Ready';
+        applyStatus(isActiveRun ? activity?.state || 'Generating…' : 'Ready');
       }
 
       function setBackgroundState(chatId: string, state: string, usage?: AgentUsage): void {
@@ -166,6 +201,15 @@ export function createActivityModule(
         }
       };
 
+      if (clearButton) {
+        clearButton.onclick = () => {
+          const lib = hub.library();
+          if (lib) byChat.delete(lib.current.id);
+          clearView();
+        };
+      }
+      syncFeedMeta();
+
       const stopActivity = hub.onActivity(({ title, detail, chatId, time }) => {
         const lib = hub.library();
         if (!chatId || (lib && lib.current.id === chatId)) add(title, detail, time);
@@ -175,7 +219,7 @@ export function createActivityModule(
       const api: AgentActivityApi = {
         add,
         addBackground,
-        setState: (text) => { agentState.textContent = text; },
+        setState: applyStatus,
         setBackgroundState,
         renderUsage,
         hideUsage,
@@ -193,6 +237,7 @@ export function createActivityModule(
         dispose() {
           stopActivity();
           copyButton.onclick = null;
+          if (clearButton) clearButton.onclick = null;
           window.clearTimeout(copyTimer);
         },
       };

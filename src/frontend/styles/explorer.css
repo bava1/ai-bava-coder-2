@@ -26,8 +26,26 @@
 #workspace-picker:hover:not(:disabled) { background: var(--input); }
 #workspace-name, #workspace-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-path { font: 11px/1.5 "Cascadia Mono", Consolas, monospace; color: var(--muted); }
-.workspace-tabs { display: flex; align-items: center; gap: .25rem; margin-block: 4px 8px; }
-.workspace-tabs [aria-pressed="true"] { background: var(--input); }
+.workspace-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-block: 2px 8px;
+}
+.workspace-tabs .button-quiet {
+  min-height: 27px;
+  padding: 2px 11px;
+  font-size: 12.5px;
+  border-radius: 6px;
+  border-color: transparent;
+  color: var(--muted);
+}
+.workspace-tabs .button-quiet:hover { color: var(--text); background: var(--raised); }
+.workspace-tabs [aria-pressed="true"] {
+  background: var(--raised);
+  border-color: var(--border);
+  color: var(--text);
+}
 .workspace-tabs #new-chat { margin-inline-start: auto; }
 
 .project-files {
