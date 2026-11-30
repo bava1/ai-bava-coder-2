@@ -6,7 +6,9 @@ import { join } from 'node:path';
 const assets = new Map([
   ['/approval.html', { path: ['windows', 'approval', 'approval.html'], type: 'text/html; charset=utf-8' }],
   ['/approval.mjs', { path: ['windows', 'approval', 'approval.mjs'], type: 'text/javascript; charset=utf-8' }],
-  ['/styles.css', { path: ['styles', 'app.css'], type: 'text/css; charset=utf-8' }],
+  ['/approval.css', { path: ['windows', 'approval', 'approval.css'], type: 'text/css; charset=utf-8' }],
+  ['/base.css', { path: ['styles', 'base.css'], type: 'text/css; charset=utf-8' }],
+  ['/explorer.css', { path: ['styles', 'explorer.css'], type: 'text/css; charset=utf-8' }],
 ]);
 
 export function approvalPreferences(host: 'approval' | 'inline-approval') {

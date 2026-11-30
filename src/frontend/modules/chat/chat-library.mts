@@ -1,6 +1,6 @@
 import type { AttachmentInfo, ChatAttachmentPreview, ChatLibrary, ChatLibraryAction,
   ChatSearchResult, ChatTarget } from '../../../shared/types/chat.cjs';
-import type { DesktopApi } from '../../../shared/contracts/desktop-api.cjs';
+import type { ChatService } from '../../core/adapter.mjs';
 import { closeMenu, showMenu } from '../../ui/popup-menu.mjs';
 import { iconButton } from '../../ui/ui-controls.mjs';
 
@@ -17,7 +17,7 @@ const button = (label: string, text = label) => {
   return control;
 };
 
-export function setupLibraryUi(desktop: DesktopApi, callbacks: {
+export function setupLibraryUi(desktop: Pick<ChatService, 'chatLibrary' | 'showContextMenu' | 'onAttachments'>, callbacks: {
   get(): ChatLibrary | undefined;
   apply(value: ChatLibrary, focus?: boolean): void;
   flush(): Promise<void>;

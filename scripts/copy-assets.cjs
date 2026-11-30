@@ -1,7 +1,15 @@
 const { copyFileSync, mkdirSync } = require('node:fs');
 const { dirname } = require('node:path');
 
-for (const relative of ['index.html', 'styles/app.css', 'windows/approval/approval.html']) {
+for (const relative of [
+  'index.html',
+  'styles/base.css',
+  'styles/explorer.css',
+  'styles/chat.css',
+  'styles/settings.css',
+  'windows/approval/approval.html',
+  'windows/approval/approval.css',
+]) {
   const target = `dist/frontend/${relative}`;
   mkdirSync(dirname(target), { recursive: true });
   copyFileSync(`src/frontend/${relative}`, target);

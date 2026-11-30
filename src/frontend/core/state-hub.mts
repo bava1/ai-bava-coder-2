@@ -1,6 +1,12 @@
 import type { DesktopState } from '../../shared/contracts/desktop-api.cjs';
 import type { ChatIdentity, ChatLibrary } from '../../shared/types/chat.cjs';
 
+export function errorText(error: unknown): string {
+  return error instanceof Error
+    ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '')
+    : 'Could not complete the chat action.';
+}
+
 export type StateDomain = 'desktop' | 'workspace' | 'providers' | 'settings' | 'library' | 'run';
 
 export interface ActivityEvent {

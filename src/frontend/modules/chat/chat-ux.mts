@@ -1,4 +1,5 @@
-import type { DesktopApi, ExecutionPhase } from '../../../shared/contracts/desktop-api.cjs';
+import type { ExecutionPhase } from '../../../shared/contracts/desktop-api.cjs';
+import type { ChatService } from '../../core/adapter.mjs';
 import { iconButton, setIcon } from '../../ui/ui-controls.mjs';
 
 export function formatElapsed(ms: number): string {
@@ -9,7 +10,7 @@ export function formatElapsed(ms: number): string {
   return hours ? part(hours) + ':' + clock : clock;
 }
 
-export function setupChatUx(desktop: DesktopApi, messages: HTMLElement, notice?: (message: string) => void) {
+export function setupChatUx(desktop: Pick<ChatService, 'copyChatText' | 'showContextMenu'>, messages: HTMLElement, notice?: (message: string) => void) {
   const chat = messages.closest<HTMLElement>('.chat')!;
   const jump = document.querySelector<HTMLButtonElement>('#latest-message')!;
   const sources = new WeakMap<HTMLElement, string>();

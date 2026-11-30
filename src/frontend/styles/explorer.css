@@ -1,0 +1,30 @@
+.folder-button { width: 100%; justify-content: flex-start; }
+.workspace-heading { gap: 8px; align-items: start; }
+.workspace-details { display: grid; gap: 3px; min-width: 0; }
+#workspace-picker { display: flex; align-items: center; gap: 7px; max-width: 100%; padding: 1px 3px; color: inherit; font: inherit; font-size: 1rem; border: 0; border-radius: 4px; background: transparent; cursor: pointer; }
+#workspace-picker:hover:not(:disabled) { background: var(--input); }
+#workspace-name, #workspace-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-path { font: 11px/1.6 "Cascadia Mono", Consolas, monospace; color: var(--muted); }
+.workspace-tabs { display: flex; align-items: center; gap: .25rem; margin-block: .45rem; }
+.workspace-tabs [aria-pressed="true"] { background: var(--input); }
+.workspace-tabs #new-chat { margin-inline-start: auto; }
+
+.project-files, .tool-calls { margin-top: 21px; padding-top: 15px; border-top: 1px solid var(--border); }
+.project-files p, .tool-calls p { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.project-file[aria-current="true"] { background: var(--selected-bg); }
+.project-tree { margin-top: 7px; font-size: 12px; overflow-wrap: anywhere; }
+.project-tree details > div { padding-left: 11px; }
+.project-tree summary { cursor: pointer; padding-block: 4px; }
+.project-file { display: block; color: inherit; background: none; border: 0; text-align: left; cursor: pointer; padding-block: 4px; }
+.project-file:hover { text-decoration: underline; }
+#refresh-project-files { margin-top: 7px; }
+
+.code-dialog { width: min(900px, 92vw); max-height: 84vh; padding: 14px; }
+.code-dialog > header { display: flex; justify-content: space-between; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.code-dialog pre { overflow: auto; max-height: 62vh; background: var(--input); padding: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-files { max-height: 55vh; overflow: auto; margin-block: 12px; }
+.review-files h3 { padding: 6px 0; overflow-wrap: anywhere; }
+.diff-line { display: block; min-height: 1.4em; }
+.diff-added { color: var(--added-text); background: var(--added-bg); }
+.diff-removed { color: var(--removed-text); background: var(--removed-bg); }
+#open-coding-history { margin-top: 7px; }

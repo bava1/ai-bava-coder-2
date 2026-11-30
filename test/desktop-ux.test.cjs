@@ -99,7 +99,7 @@ test('StateHub notifies domain subscribers and codingAgentProfile declares expec
   const { codingAgentProfile } = await import('../dist/frontend/core/agent-profile.mjs');
 
   assert.deepEqual(codingAgentProfile.slots, ['left-panel', 'center-chat', 'right-panel', 'settings-modal']);
-  assert.deepEqual(codingAgentProfile.enabledModules, ['explorer', 'coding-review', 'settings']);
+  assert.deepEqual(codingAgentProfile.enabledModules, ['explorer', 'coding-review', 'activity', 'chat', 'settings']);
 
   const hub = new StateHub();
   let workspaceEvents = 0;

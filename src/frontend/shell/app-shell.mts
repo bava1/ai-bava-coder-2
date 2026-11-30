@@ -90,15 +90,29 @@ export function createAppShell(
     approvalIndicator.removeEventListener('click', openSecuritySettings);
   });
 
+  function syncHeaderControls(): void {
+    const state = hub.desktopState();
+    const generating = Boolean(hub.activeRun());
+    settingsButton.disabled = !state?.chat || generating;
+    approvalIndicator.disabled = !state?.chat;
+    const approvalMode = state?.approval.effective ?? 'manual';
+    const approvalLabel = { manual: 'Manual', session: 'Session', auto: 'Auto', full: 'Full Access' }[approvalMode];
+    setIconLabel(approvalIndicator, 'Approval settings — ' + approvalLabel);
+    approvalIndicator.dataset.policy = approvalMode;
+  }
+
+  disposers.push(hub.subscribe('run', syncHeaderControls));
   disposers.push(hub.subscribe('desktop', (state) => {
     stopServers.disabled = !state.serversRunning;
     appVersion.textContent = state.configuration.version;
     updatePanels(state.panels);
     document.documentElement.classList.toggle('compact', state.settings.compactLayout);
+    syncHeaderControls();
     if (state.storageWarning) setStatus('Storage warning', true);
     else if (state.workspace.status === 'unavailable') setStatus('Workspace unavailable', true);
     else setStatus('Ready');
   }));
+  syncHeaderControls();
 
   function mountAll(): void {
     for (const module of registered) {
