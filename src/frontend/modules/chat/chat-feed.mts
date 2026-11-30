@@ -1,9 +1,10 @@
 import type { ApprovalService, ChatService } from '../../core/adapter.mjs';
 import { errorText, type StateHub } from '../../core/state-hub.mjs';
-import type { AttachmentInfo, ChatApproval, ChatAttempt, ChatIdentity, ChatTarget, ChatTurnRecord, ContextSource } from '../../../shared/types/chat.cjs';
+import type { AttachmentInfo, ChatAttempt, ChatIdentity, ChatTarget, ChatTurnRecord } from '../../../shared/types/chat.cjs';
 import { renderChatMarkdown } from '../../ui/chat-markdown.mjs';
 import { closeMenu, showMenu, type MenuItem } from '../../ui/popup-menu.mjs';
 import { confirmDialog, iconButton } from '../../ui/ui-controls.mjs';
+import { appendApprovalHistoryCard, appendContextSources } from './chat-card-details.mjs';
 import type { setupChatUx } from './chat-ux.mjs';
 import type { ActiveChat, NewRequest } from './chat-runner.mjs';
 
@@ -144,106 +145,6 @@ export function setupChatFeed(
     }
   }
 
-  function addSources(card: HTMLElement, sources: ContextSource[]): void {
-    if (!sources.length) return;
-    const details = document.createElement('details');
-    details.className = 'context-sources';
-    const summary = document.createElement('summary');
-    summary.textContent = 'Context sources (' + sources.length + ')';
-    details.append(summary);
-    const list = document.createElement('ul');
-    for (const source of sources) {
-      const entry = document.createElement('li');
-      const type = source.kind === 'history' || source.chatId ? 'Chat history' : 'Project memory';
-      const title = document.createElement('strong');
-      title.textContent = source.title;
-      title.title = source.title;
-      const kind = document.createElement('span');
-      kind.className = 'source-type';
-      kind.textContent = type;
-      const brief = document.createElement('small');
-      const text = source.text.replace(/```[\s\S]*?(?:```|$)/g, ' [code] ')
-        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[#>*_`~]+/g, ' ').replace(/\s+/g, ' ').trim();
-      brief.textContent = text.length > 90 ? text.slice(0, 87).trimEnd() + '…' : text || 'Open the saved source excerpt.';
-      const button = iconButton('external', 'View source: ' + source.title);
-      button.classList.add('icon-small');
-      button.onclick = () => {
-        const dialog = el<HTMLDialogElement>('context-source-dialog');
-        el('context-source-title').textContent = type + ' · ' + source.title;
-        const content = el('context-source-text');
-        content.textContent = source.text;
-        const link = el<HTMLButtonElement>('context-source-open');
-        const sourceChat = source.chatId;
-        link.hidden = !sourceChat || !hub.library()?.chats.some((chat) => chat.id === sourceChat);
-        link.onclick = async () => {
-          dialog.close();
-          if (!sourceChat) return;
-          await hooks.onSelectSourceChat(sourceChat);
-          if (source.messageId && hub.library()?.current.id === sourceChat) await revealMessage(source.messageId);
-        };
-        dialog.showModal();
-        content.scrollTop = 0;
-      };
-      entry.append(kind, title, brief, button);
-      list.append(entry);
-    }
-    details.append(list);
-    card.append(details);
-  }
-
-  function appendApprovalHistory(review: ChatApproval): void {
-    const labels = { command: 'Command approval', changes: 'File changes approval', test: 'Test approval', undo: 'Undo approval' };
-    const statuses = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected', cancelled: 'Cancelled', interrupted: 'Interrupted' };
-    const article = document.createElement('article');
-    article.dataset.approvalId = review.id;
-    if (review.status === 'pending') {
-      article.className = 'message approval-anchor';
-      article.textContent = 'Waiting for approval…';
-      messages.append(article);
-      return;
-    }
-    article.className = 'message approval-history';
-    article.dataset.status = review.status;
-    const heading = document.createElement('h3');
-    heading.textContent = labels[review.kind];
-    const status = document.createElement('span');
-    status.className = 'badge';
-    status.textContent = statuses[review.status];
-    const time = document.createElement('time');
-    time.dateTime = new Date(review.at).toISOString();
-    time.textContent = clock.format(review.at);
-    if (!review.details && !review.result) {
-      article.append(heading, status, time);
-    } else {
-      heading.textContent = review.details?.title ?? heading.textContent;
-      const details = document.createElement('details');
-      const summary = document.createElement('summary');
-      summary.className = 'approval-summary';
-      summary.append(heading, status, time);
-      details.append(summary);
-      const facts = document.createElement('pre');
-      facts.textContent = [labels[review.kind], ...(review.details?.lines ?? []), ...(review.result ?
-        ['Execution: ' + review.result.status + (review.result.exitCode === undefined ? '' : ' · exit ' + review.result.exitCode)] : [])].join('\n');
-      details.append(facts);
-      for (const file of review.details?.files ?? []) {
-        const fileDetails = document.createElement('details');
-        const label = document.createElement('summary');
-        label.textContent = file.operation + ' · ' + file.path;
-        const diff = document.createElement('pre');
-        for (const line of file.diff) {
-          const row = document.createElement('span');
-          row.className = 'diff-line diff-' + line.kind;
-          row.textContent = ({ added: '+ ', removed: '− ', same: '  ' })[line.kind] + line.text;
-          diff.append(row);
-        }
-        fileDetails.append(label, diff);
-        details.append(fileDetails);
-      }
-      article.append(details);
-    }
-    messages.append(article);
-  }
-
   function renderAttempt(turn: ChatTurnRecord, attempt: ChatAttempt): void {
     const activeRun = hooks.getActiveRun();
     const live = activeRun?.requestId === attempt.id ? activeRun : undefined;
@@ -280,7 +181,13 @@ export function setupChatFeed(
         : 'File changes: ' + files + '. Tests: ' + tests + '.';
       card.append(outcome);
     }
-    addSources(card, attempt.sources);
+    appendContextSources(card, attempt.sources, {
+      hasChat: (chatId) => Boolean(hub.library()?.chats.some((chat) => chat.id === chatId)),
+      onOpenChat: async (chatId, messageId) => {
+        await hooks.onSelectSourceChat(chatId);
+        if (messageId && hub.library()?.current.id === chatId) await revealMessage(messageId);
+      },
+    });
     const actions = card.querySelector<HTMLElement>('.message-actions')!;
     card.append(actions);
     const options: MenuItem[] = [];
@@ -378,11 +285,11 @@ export function setupChatFeed(
       for (const attempt of turn.attempts) {
         const live = ownRun?.requestId === attempt.id;
         if (live) renderAttempt(turn, attempt);
-        for (const review of history.filter(({ requestId }) => requestId === attempt.id)) appendApprovalHistory(review);
+        for (const review of history.filter(({ requestId }) => requestId === attempt.id)) appendApprovalHistoryCard(messages, review, clock);
         if (!live) renderAttempt(turn, attempt);
       }
     }
-    for (const review of history) if (!review.requestId) appendApprovalHistory(review);
+    for (const review of history) if (!review.requestId) appendApprovalHistoryCard(messages, review, clock);
     if (ownRun && !ownRun.body) {
       ownRun.body = appendMessage(ownRun.mode === 'demo' ? 'demo' : 'ai', ownRun.text);
       showLivePhase(ownRun);

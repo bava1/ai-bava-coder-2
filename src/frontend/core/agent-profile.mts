@@ -31,3 +31,30 @@ export const codingAgentProfile: AgentProfileManifest = {
     'settings-about',
   ],
 };
+
+export const assistantProfile: AgentProfileManifest = {
+  id: 'chat-assistant',
+  name: 'Chat Assistant',
+  slots: ['left-panel', 'center-chat', 'settings-modal'],
+  enabledModules: ['chat', 'settings'],
+  chatModes: ['demo', 'chat'],
+  settingsTabs: [
+    'settings-general',
+    'settings-appearance',
+    'settings-providers',
+    'settings-workspace',
+    'settings-history',
+    'settings-shortcuts',
+    'settings-about',
+  ],
+};
+
+export const agentProfiles: Record<string, AgentProfileManifest> = {
+  [codingAgentProfile.id]: codingAgentProfile,
+  [assistantProfile.id]: assistantProfile,
+};
+
+export function resolveAgentProfile(profileId?: string): AgentProfileManifest {
+  const configuredId = profileId ?? (typeof document !== 'undefined' ? document.body?.dataset.agentProfile : undefined);
+  return (configuredId && agentProfiles[configuredId]) || codingAgentProfile;
+}

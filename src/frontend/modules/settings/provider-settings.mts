@@ -1,41 +1,15 @@
 import type { SettingsProviderService } from '../../core/adapter.mjs';
-import type {
-  DesktopState,
-  NvidiaKeyStatus,
-  ProviderHealth,
-  ProviderHealthState,
-} from '../../../shared/contracts/desktop-api.cjs';
+import type { DesktopState, NvidiaKeyStatus, ProviderHealthState } from '../../../shared/contracts/desktop-api.cjs';
 import type { AiModel, ProviderId } from '../../../shared/types/provider.cjs';
+import {
+  cleanModelLabel,
+  healthLabel,
+  providerOfModelId,
+  resolveProviderHealth,
+  setupAddProviderPanel,
+} from './provider-helpers.mjs';
 
-export function cleanModelLabel(label: string, providerName: string): string {
-  const suffixIndex = label.lastIndexOf(` (${providerName}`);
-  return suffixIndex > 0 ? label.slice(0, suffixIndex) : label;
-}
-
-export function providerOfModelId(modelId: string, state?: DesktopState): ProviderId {
-  const fromCatalog = state?.modelCatalog.find((item) => item.id === modelId)?.provider;
-  if (fromCatalog) return fromCatalog;
-  const prefixed = /^([a-z][a-z0-9-]{1,31}):/.exec(modelId);
-  return prefixed ? prefixed[1]! : 'nvidia';
-}
-
-export function resolveProviderHealth(state: DesktopState, providerId: ProviderId): ProviderHealth {
-  const live = state.providerHealth?.[providerId];
-  if (live) return live;
-  const keySaved = Boolean(state.providerKeys?.[providerId]?.saved);
-  const conn = state.providerConnections?.[providerId];
-  if (!keySaved) return { status: 'idle' };
-  if (conn) return { status: 'connected', checkedAt: conn.checkedAt };
-  return { status: 'idle' };
-}
-
-function healthLabel(status: ProviderHealthState, keySaved: boolean): string {
-  if (!keySaved) return 'No API key';
-  if (status === 'connected') return 'Ready';
-  if (status === 'checking') return 'Checking…';
-  if (status === 'error') return 'Error';
-  return 'Key saved';
-}
+export { cleanModelLabel, providerOfModelId, resolveProviderHealth };
 
 export function setupProviderSettings(
   form: HTMLFormElement,
@@ -65,18 +39,21 @@ export function setupProviderSettings(
   const replaceProviderKeyBtn = input<HTMLButtonElement>('replace-provider-key');
   const testProviderKeyBtn = input<HTMLButtonElement>('test-provider-key');
   const removeProviderKeyBtn = input<HTMLButtonElement>('remove-provider-key');
-  const toggleAddProvider = input<HTMLButtonElement>('toggle-add-provider');
   const removeProviderBtn = input<HTMLButtonElement>('remove-provider');
-  const addProviderPanel = input<HTMLElement>('add-provider-panel');
-  const addProviderPreset = input<HTMLSelectElement>('add-provider-preset');
-  const addProviderName = input<HTMLInputElement>('add-provider-name');
-  const addProviderUrl = input<HTMLInputElement>('add-provider-url');
-  const saveProviderBtn = input<HTMLButtonElement>('save-provider');
-  const cancelAddProviderBtn = input<HTMLButtonElement>('cancel-add-provider');
 
   let viewedProviderId: ProviderId = 'nvidia';
   let selectedModelId = '';
-  let presetsInitialized = false;
+
+  const addPanel = setupAddProviderPanel(form, providersApi, {
+    getState: hooks.getState,
+    isBusy: hooks.isBusy,
+    setBusy: hooks.setBusy,
+    setNotice: hooks.setNotice,
+    onAdded: (providerId, next) => {
+      if (providerId) viewedProviderId = providerId;
+      hooks.onStateChanged(next);
+    },
+  });
 
   const providerDisplayName = (providerId: string): string =>
     hooks.getState()?.providers?.find((item) => item.id === providerId)?.name
@@ -107,32 +84,6 @@ export function setupProviderSettings(
     const strong = document.createElement('strong');
     strong.textContent = `${providerDisplayName(activeProvider)} · ${cfg.modelLabels[modelId] ?? modelId}`;
     activeBanner.append(strong);
-  }
-
-  function applyPresetFields(): void {
-    const state = hooks.getState();
-    if (!state) return;
-    const preset = state.configuration.providerPresets.find((item) => item.id === addProviderPreset.value);
-    addProviderName.value = preset ? preset.name : '';
-    addProviderUrl.value = preset ? preset.baseUrl : '';
-  }
-
-  function syncPresetOptions(): void {
-    const state = hooks.getState();
-    if (!state || presetsInitialized) return;
-    presetsInitialized = true;
-    addProviderPreset.textContent = '';
-    for (const preset of state.configuration.providerPresets) {
-      const opt = document.createElement('option');
-      opt.value = preset.id;
-      opt.textContent = preset.name;
-      addProviderPreset.append(opt);
-    }
-    const customOpt = document.createElement('option');
-    customOpt.value = 'custom';
-    customOpt.textContent = 'Custom (OpenAI-compatible HTTPS)';
-    addProviderPreset.append(customOpt);
-    applyPresetFields();
   }
 
   function renderProviderCards(): void {
@@ -195,7 +146,7 @@ export function setupProviderSettings(
   function renderStatusPanel(): void {
     const state = hooks.getState();
     if (!state) return;
-    syncPresetOptions();
+    addPanel.syncPresets();
     const active = state.providers.find((p) => p.id === viewedProviderId);
     selectedProviderTitle.textContent = active?.name ?? providerDisplayName(viewedProviderId);
     viewedProviderName.textContent = selectedProviderTitle.textContent;
@@ -309,7 +260,7 @@ export function setupProviderSettings(
     viewedProviderId = providerOfModelId(modelId, state);
     modelSearch.value = '';
     freeOnly.checked = false;
-    addProviderPanel.hidden = true;
+    addPanel.hide();
     render();
   }
 
@@ -355,56 +306,8 @@ export function setupProviderSettings(
     }
   }
 
-  async function addCustomProvider(): Promise<void> {
-    if (!hooks.getState() || hooks.isBusy()) return;
-    hooks.setBusy(true);
-    hooks.setNotice('');
-    try {
-      const result = await providersApi.addProvider({
-        presetId: addProviderPreset.value,
-        name: addProviderName.value,
-        baseUrl: addProviderUrl.value,
-      });
-      if (!result.ok || !result.state) {
-        hooks.setNotice(result.error ?? 'Could not add the AI provider.');
-        return;
-      }
-      if (result.provider) viewedProviderId = result.provider.id;
-      addProviderPanel.hidden = true;
-      hooks.onStateChanged(result.state);
-      hooks.setNotice(
-        result.provider
-          ? `${result.provider.name} added. Click Enter API key to save your key and load models.`
-          : 'Provider added.',
-      );
-    } catch {
-      hooks.setNotice('Could not add the AI provider.');
-    } finally {
-      hooks.setBusy(false);
-    }
-  }
-
   freeOnly.onchange = () => renderModels();
   modelSearch.oninput = () => renderModels();
-  toggleAddProvider.onclick = () => {
-    addProviderPanel.hidden = !addProviderPanel.hidden;
-    if (!addProviderPanel.hidden) {
-      syncPresetOptions();
-      applyPresetFields();
-      addProviderName.focus();
-    }
-  };
-  cancelAddProviderBtn.onclick = () => { addProviderPanel.hidden = true; };
-  addProviderPreset.onchange = () => applyPresetFields();
-  for (const field of [addProviderName, addProviderUrl]) {
-    field.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        void addCustomProvider();
-      }
-    });
-  }
-  saveProviderBtn.onclick = () => void addCustomProvider();
   removeProviderBtn.onclick = async () => {
     const state = hooks.getState();
     if (!state || hooks.isBusy()) return;
@@ -441,13 +344,8 @@ export function setupProviderSettings(
     controls: [
       modelSearch,
       freeOnly,
-      toggleAddProvider,
       removeProviderBtn,
-      addProviderPreset,
-      addProviderName,
-      addProviderUrl,
-      saveProviderBtn,
-      cancelAddProviderBtn,
+      ...addPanel.controls,
       replaceProviderKeyBtn,
       testProviderKeyBtn,
       removeProviderKeyBtn,

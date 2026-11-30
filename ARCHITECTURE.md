@@ -24,18 +24,25 @@ src/
 │   ├── approval/            # Чистая доменная история и форматирование подтверждений
 │   └── agent/               # Изолированное ядро агента (core, coding, execution, security)
 │
-└── renderer/ (→ frontend/)  # Интерфейс окна (на этапе Блока B переезжает в src/frontend/ по зонам)
+└── frontend/                # Модульный интерфейс окна (конструктор профилей + слоты)
+    ├── core/                # Профили агентов, контракт модулей, шина состояния, адаптер Electron
+    ├── shell/               # Каркас окна, слоты, шорткаты, ресайзеры панелей
+    ├── modules/             # Контрактные функциональные модули (chat, explorer, review, activity, settings)
+    ├── ui/                  # Переиспользуемые UI-компоненты, диалоги, контекстное меню, Markdown
+    ├── styles/              # Модульные стили (app, base, explorer, chat, settings)
+    └── windows/             # Отдельные дочерние окна (approval)
 ```
 
 ---
 
 ## 2. Строгое направление зависимостей
 
-1. **`shared/`** не импортирует ничего из `backend/`, `renderer/`/`frontend/`, `electron` или `node:fs`.
+1. **`shared/`** не импортирует ничего из `backend/`, `frontend/`, `electron` или `node:fs`.
 2. **`backend/app/`** — **единственный** слой backend, которому разрешено импортировать `electron`.
-3. **Доменные модули backend** (`providers`, `storage`, `workspace`, `chat`, `approval`, `agent/*`) **не импортируют** `electron`, `backend/app/` и `renderer/`/`frontend/`.
+3. **Доменные модули backend** (`providers`, `storage`, `workspace`, `chat`, `approval`, `agent/*`) **не импортируют** `electron`, `backend/app/` и `frontend/`.
 4. **Агент и провайдеры** (`agent/*`, `providers/`, `storage/`, `workspace/`) не зависят от `chat/` и `app/`.
-5. **Интерфейс (`renderer/` / `frontend/`)** импортирует из `shared/` только контракты и общие типы/утилиты; взаимодействие с backend идёт исключительно через `preload`-мосты (`window.desktop`, `window.approval`).
+5. **Интерфейс (`frontend/`)** импортирует из `shared/` только контракты и общие типы/утилиты; обращение к `window.desktop` сосредоточено в точке входа `app.mts` + `core/adapter.mts`, а `shell/`, `ui/` и `modules/*` работают только через `FrontendAdapter` и `StateHub`.
+6. **Контрактные модули (`frontend/modules/*`)** не импортируют друг друга напрямую — взаимодействие идёт через `AppShell`, `StateHub` и передаваемые сервисные интерфейсы.
 
 ---
 
@@ -50,5 +57,5 @@ src/
 
 ## 4. Проверки и цикл релиза
 
-* **Между рабочими шагами:** `npm run check` (`tsc --noEmit`), `npm run build`, прогон всех 17 тестовых наборов (на встроенном в Electron `Node >= 22`) и дымовая проверка запуска Electron.
+* **Между рабочими шагами:** `npm run check` (`tsc --noEmit`), `npm run build`, прогон всех тестовых наборов (на встроенном в Electron `Node >= 22`, включая `test/architecture.test.cjs`) и дымовая проверка запуска Electron.
 * **На релизных рубежах:** сборка Windows Installer (NSIS) + Portable (`npm run dist:win`) в отдельную папку `release/<версия>/` и сквозная проверка Portable (`scripts/verify-portable.mjs`).

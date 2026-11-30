@@ -69,11 +69,13 @@ export function setupSettingsCenter(service: SettingsService, applied: (state: D
   let initialMemory = '';
 
   function show(category: string): void {
+    const visible = nav.some((button) => !button.hidden && button.getAttribute('aria-controls') === category);
+    const activeCategory = visible ? category : (nav.find((button) => !button.hidden)?.getAttribute('aria-controls') ?? category);
     for (const button of nav) {
-      if (button.getAttribute('aria-controls') === category) button.setAttribute('aria-current', 'page');
+      if (button.getAttribute('aria-controls') === activeCategory) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     }
-    for (const panel of panels) panel.hidden = panel.id !== category;
+    for (const panel of panels) panel.hidden = panel.id !== activeCategory;
     scroll.scrollTop = 0;
   }
   for (const button of nav) button.onclick = () => show(button.getAttribute('aria-controls')!);
@@ -121,12 +123,13 @@ export function setupSettingsCenter(service: SettingsService, applied: (state: D
   }
 
   function fillMemory(): void {
+    memoryScope = undefined;
+    if (nav.find((button) => button.getAttribute('aria-controls') === 'settings-memory')?.hidden) return;
     const view = project.read();
     const workspace = state?.workspace;
     const available = Boolean(view && workspace?.status === 'ready');
     input('project-memory-content').hidden = !available;
     input('project-memory-unavailable').hidden = available;
-    memoryScope = undefined;
     if (!view || workspace?.status !== 'ready') return;
     memoryScope = { workspaceId: view.workspaceId, chatId: view.current.id };
     input('project-memory-name').textContent = workspace.name;
@@ -237,12 +240,13 @@ export function setupSettingsCenter(service: SettingsService, applied: (state: D
     if (!state || busy) return;
     readCustom();
     const values = { ...state.agent.custom };
+    const agentTabVisible = !nav.find((button) => button.getAttribute('aria-controls') === 'settings-agent')?.hidden;
     for (const key of keys) {
       const value = Number(custom[key]);
       const { min, max } = state.configuration.ranges[key];
       if (custom[key].trim() && Number.isInteger(value) && value >= min && value <= max) {
         values[key] = value;
-      } else if (shownProfile === 'custom') {
+      } else if (shownProfile === 'custom' && agentTabVisible) {
         show('settings-agent');
         limits[key].setAttribute('aria-invalid', 'true');
         limits[key].focus();
@@ -290,7 +294,10 @@ export function createSettingsModule(): FeatureModule<SettingsCenterApi> {
       const navButtons = [...container.querySelectorAll<HTMLButtonElement>('.settings-nav button')];
       for (const button of navButtons) {
         const target = button.getAttribute('aria-controls');
-        if (target && !profile.settingsTabs.includes(target)) button.hidden = true;
+        button.hidden = Boolean(target && !profile.settingsTabs.includes(target));
+      }
+      for (const panel of container.querySelectorAll<HTMLElement>('.settings-section')) {
+        if (!profile.settingsTabs.includes(panel.id)) panel.hidden = true;
       }
       const center = setupSettingsCenter(
         adapter.settings,

@@ -188,7 +188,8 @@ export function setupChatComposer(
     el<HTMLButtonElement>('attach-files').disabled = !current || ownRun;
     if (!current) return;
 
-    const mode = ownRun && activeRun ? activeRun.mode : current.mode;
+    const rawMode = ownRun && activeRun ? activeRun.mode : current.mode;
+    const mode = profile.chatModes.includes(rawMode) ? rawMode : (profile.chatModes.includes('chat') ? 'chat' : (profile.chatModes[0] ?? 'demo'));
     modePicker.value = mode;
     el('chat-title').textContent = current.title;
     el('chat-mode-badge').textContent = modeLabels[mode];

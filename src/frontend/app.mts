@@ -1,6 +1,6 @@
 import type { DesktopApi } from '../shared/contracts/desktop-api.cjs';
 import { createDesktopAdapter } from './core/adapter.mjs';
-import { codingAgentProfile } from './core/agent-profile.mjs';
+import { resolveAgentProfile } from './core/agent-profile.mjs';
 import { StateHub } from './core/state-hub.mjs';
 import { createActivityModule, type AgentActivityApi } from './modules/activity/agent-activity.mjs';
 import { createChatModule } from './modules/chat/chat-module.mjs';
@@ -17,7 +17,8 @@ declare global {
 
 const adapter = createDesktopAdapter(window.desktop);
 const hub = new StateHub();
-const shell = createAppShell(codingAgentProfile, adapter, hub);
+const profile = resolveAgentProfile();
+const shell = createAppShell(profile, adapter, hub);
 
 shell.register(createExplorerModule());
 shell.register(createReviewModule());

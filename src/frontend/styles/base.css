@@ -125,6 +125,9 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-
   min-width: 0;
   min-height: 0;
 }
+.workbench--no-left { grid-template-columns: minmax(0, 1fr) 6px var(--activity-width); }
+.workbench--no-right { grid-template-columns: var(--workspace-width) 6px minmax(0, 1fr); }
+.workbench--no-left.workbench--no-right { grid-template-columns: minmax(0, 1fr); }
 .panel-divider { cursor: col-resize; touch-action: none; background: var(--canvas); outline-offset: -2px; }
 .panel-divider:hover, .panel-divider:focus-visible { background: var(--border); outline: 1px solid var(--accent); }
 .panel { min-width: 0; min-height: 0; }
@@ -204,14 +207,22 @@ dialog::backdrop { background: var(--backdrop); }
 
 @media (max-width: 900px) {
   .workbench { grid-template-columns: var(--workspace-width) 6px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(108px, 26%); }
+  .workbench--no-left { grid-template-columns: minmax(0, 1fr); }
+  .workbench--no-right { grid-template-rows: minmax(0, 1fr); }
+  .workbench--no-left.workbench--no-right { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .workspace, .panel-divider[data-panel="workspace"] { grid-row: span 2; }
+  .workbench--no-right .workspace, .workbench--no-right .panel-divider[data-panel="workspace"] { grid-row: 1; }
   .panel-divider[data-panel="activity"] { display: none; }
   .activity { grid-column: 3; border-left: 0; border-top: 1px solid var(--border); grid-template-rows: 34px minmax(0, 1fr); }
+  .workbench--no-left .activity { grid-column: 1; }
   .activity-content { padding-block: 9px; }
 }
 
 @media (max-width: 550px) {
   .workbench { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(55px, 16%) minmax(0, 1fr) minmax(58px, 19%); }
+  .workbench--no-left { grid-template-rows: minmax(0, 1fr) minmax(58px, 19%); }
+  .workbench--no-right { grid-template-rows: minmax(55px, 16%) minmax(0, 1fr); }
+  .workbench--no-left.workbench--no-right { grid-template-rows: minmax(0, 1fr); }
   .workspace, .activity { grid-row: auto; grid-column: 1; grid-template-rows: 27px minmax(0, 1fr); }
   .panel-divider[data-panel="workspace"] { display: none; }
   .workspace-content, .activity-content { padding: 5px 9px; }

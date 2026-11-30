@@ -99,7 +99,9 @@ export function setupPanelResize(panelService: Pick<DesktopApi, 'savePanelWidths
     const actual = fitPanels(workbench.clientWidth, desired);
     workbench.style.setProperty('--workspace-width', actual.workspace + 'px');
     workbench.style.setProperty('--activity-width', actual.activity + 'px');
-    for (const divider of separators) divider.setAttribute('aria-valuenow', String(actual[divider.dataset.panel as keyof PanelWidths]));
+    for (const divider of separators) {
+      if (!divider.hidden) divider.setAttribute('aria-valuenow', String(actual[divider.dataset.panel as keyof PanelWidths]));
+    }
   }
   function commit(): void {
     const revision = ++saveRevision;
@@ -108,13 +110,16 @@ export function setupPanelResize(panelService: Pick<DesktopApi, 'savePanelWidths
     });
   }
   for (const divider of separators) {
+    if (divider.hidden) continue;
     const side = divider.dataset.panel as keyof PanelWidths;
     const set = (value: number) => {
       const available = workbench.clientWidth;
       const wide = available > 900;
       const minimum = side === 'workspace' ? 152 : 182;
       const other = side === 'workspace' ? 'activity' : 'workspace';
-      const maximum = Math.max(minimum, Math.min(560, available - 394 - (wide ? fitPanels(available, desired)[other] : 0)));
+      const otherClass = other === 'workspace' ? 'workbench--no-left' : 'workbench--no-right';
+      const otherVisible = wide && !workbench.classList.contains(otherClass);
+      const maximum = Math.max(minimum, Math.min(560, available - 394 - (otherVisible ? fitPanels(available, desired)[other] : 0)));
       desired = { ...desired, [side]: Math.round(Math.max(minimum, Math.min(maximum, value))) };
       render();
     };

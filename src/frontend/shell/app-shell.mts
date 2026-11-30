@@ -22,6 +22,36 @@ function slotContainer(slot: FeatureSlot): HTMLElement | null {
   }
 }
 
+function applyProfileLayout(profile: AgentProfileManifest): void {
+  const workbench = document.querySelector<HTMLElement>('.workbench');
+  if (!workbench) return;
+  document.body.dataset.agentProfile = profile.id;
+  const hasLeft = profile.slots.includes('left-panel');
+  const hasRight = profile.slots.includes('right-panel');
+  workbench.classList.toggle('workbench--no-left', !hasLeft);
+  workbench.classList.toggle('workbench--no-right', !hasRight);
+
+  const toggleEl = (selector: string, visible: boolean) => {
+    const element = document.querySelector<HTMLElement>(selector);
+    if (element) element.hidden = !visible;
+  };
+  toggleEl('.workspace', hasLeft);
+  toggleEl('.panel-divider[data-panel="workspace"]', hasLeft);
+  toggleEl('.activity', hasRight);
+  toggleEl('.panel-divider[data-panel="activity"]', hasRight);
+
+  if (hasLeft && !profile.enabledModules.includes('explorer')) {
+    toggleEl('#view-files', false);
+    toggleEl('#project-files-panel', false);
+    toggleEl('#project-chats-panel', true);
+    document.getElementById('view-chats')?.setAttribute('aria-pressed', 'true');
+  }
+  if (!profile.enabledModules.includes('coding-review')) {
+    toggleEl('#open-coding-history', false);
+    toggleEl('#test-run-output', false);
+  }
+}
+
 /**
  * Window shell owning chrome, themes, layout slots, shortcuts, and feature lifecycle.
  */
@@ -31,6 +61,7 @@ export function createAppShell(
   hub: StateHub,
 ): AppShell {
   setupIcons();
+  applyProfileLayout(profile);
 
   const preferredDark = window.matchMedia('(prefers-color-scheme: dark)');
   const themeToggle = document.querySelector<HTMLButtonElement>('#toggle-theme')!;
