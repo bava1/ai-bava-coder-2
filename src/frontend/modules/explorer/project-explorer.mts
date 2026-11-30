@@ -1,6 +1,7 @@
 import type { ExplorerService } from '../../core/adapter.mjs';
 import type { FeatureModule } from '../../core/module-contract.mjs';
 import type { WorkspaceState } from '../../../shared/contracts/desktop-api.cjs';
+import { createChevronIcon, createFileIcon, createFolderIcon, isMutedEntry } from '../../ui/file-icons.mjs';
 
 export function setupProjectExplorer(service: ExplorerService): {
   update: (state: WorkspaceState) => void;
@@ -9,6 +10,7 @@ export function setupProjectExplorer(service: ExplorerService): {
   const tree = document.querySelector<HTMLElement>('#project-tree')!;
   const scroller = tree.closest<HTMLElement>('.workspace-content')!;
   const refresh = document.querySelector<HTMLButtonElement>('#refresh-project-files')!;
+  const collapse = document.querySelector<HTMLButtonElement>('#collapse-project-files');
   const preview = document.querySelector<HTMLDialogElement>('#project-preview')!;
   const closePreview = document.querySelector('#close-project-preview');
   const title = document.querySelector<HTMLElement>('#project-preview-title')!;
@@ -85,9 +87,20 @@ export function setupProjectExplorer(service: ExplorerService): {
           const folder = element instanceof HTMLDetailsElement ? element : document.createElement('details');
           if (folder !== element) {
             const label = document.createElement('summary');
+            const chevron = document.createElement('span');
+            const folderIcon = document.createElement('span');
+            const text = document.createElement('span');
             const children = document.createElement('div');
-            label.textContent = name;
+            label.className = 'tree-row tree-folder' + (isMutedEntry(name) ? ' tree-entry--muted' : '');
             label.title = entry.path;
+            chevron.className = 'tree-chevron';
+            chevron.append(createChevronIcon());
+            folderIcon.className = 'tree-icon';
+            folderIcon.append(createFolderIcon());
+            text.className = 'tree-label';
+            text.textContent = name;
+            label.append(chevron, folderIcon, text);
+            children.className = 'tree-children';
             folder.append(label, children);
             folder.ontoggle = () => {
               if (folder.open && !children.hasChildNodes()) void showDirectory(entry.path, children, generation);
@@ -98,10 +111,18 @@ export function setupProjectExplorer(service: ExplorerService): {
         } else {
           const button = element instanceof HTMLButtonElement ? element : document.createElement('button');
           if (button !== element) {
+            const spacer = document.createElement('span');
+            const fileIcon = document.createElement('span');
+            const text = document.createElement('span');
             button.type = 'button';
-            button.className = 'project-file';
-            button.textContent = name;
+            button.className = 'project-file tree-row' + (isMutedEntry(name) ? ' tree-entry--muted' : '');
             button.title = entry.path;
+            spacer.className = 'tree-indent-spacer';
+            fileIcon.className = 'tree-icon';
+            fileIcon.append(createFileIcon(entry.path));
+            text.className = 'tree-label';
+            text.textContent = name;
+            button.append(spacer, fileIcon, text);
             button.onclick = () => void showFile(entry.path);
             attachMenu(button, entry.path, false, () => void showFile(entry.path));
           }
@@ -131,8 +152,18 @@ export function setupProjectExplorer(service: ExplorerService): {
     }
   }
 
+  function renderEmptyState(): void {
+    const empty = document.createElement('p');
+    empty.className = 'explorer-empty';
+    empty.textContent = 'Open a folder to browse files.';
+    tree.replaceChildren(empty);
+  }
+
   function refreshTree(paths?: string[]): void {
-    if (!root) return;
+    if (!root) {
+      renderEmptyState();
+      return;
+    }
     void showDirectory('.', tree, revision, paths ?? true);
     if (preview.open && selected && (!paths || paths.includes(selected.path))) {
       void showFile(selected.path, selected.start, true);
@@ -141,6 +172,13 @@ export function setupProjectExplorer(service: ExplorerService): {
   const onClosePreview = () => preview.close();
   closePreview?.addEventListener('click', onClosePreview);
   refresh.onclick = () => refreshTree();
+  if (collapse) {
+    collapse.onclick = () => {
+      for (const folder of tree.querySelectorAll<HTMLDetailsElement>('details[open]')) {
+        folder.open = false;
+      }
+    };
+  }
   const stopFilesListener = service.onFilesChanged(({ workspace, paths }) => {
     if (workspace === root) refreshTree(paths);
   });
@@ -155,12 +193,14 @@ export function setupProjectExplorer(service: ExplorerService): {
       if (preview.open) preview.close();
       tree.replaceChildren();
       refresh.hidden = !root;
+      if (collapse) collapse.hidden = !root;
       refreshTree();
     },
     dispose() {
       stopFilesListener();
       closePreview?.removeEventListener('click', onClosePreview);
       refresh.onclick = null;
+      if (collapse) collapse.onclick = null;
       tree.replaceChildren();
     },
   };

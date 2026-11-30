@@ -16,6 +16,10 @@ const paths = {
   sun: 'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
   moon: 'M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z',
   external: 'M13 5h6v6m0-6-9 9m5 4H5V8h5',
+  refresh: 'M20 5v5h-5M4 19v-5h5m10.6-3A8 8 0 0 0 6.3 7.3L4 10m16 4-2.3 2.7A8 8 0 0 1 4.4 13',
+  collapse: 'm7 11 5-5 5 5M7 18l5-5 5 5',
+  history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5m4-1v5l3 2',
+  chevron: 'm9 6 6 6-6 6',
 } as const;
 
 type Icon = keyof typeof paths;

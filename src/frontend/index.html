@@ -44,9 +44,14 @@
           <button id="new-chat" class="icon-button" type="button" data-icon="add" data-tooltip="New Chat" aria-label="New Chat"></button>
         </nav>
         <section id="project-files-panel" class="project-files" aria-labelledby="files-title">
-          <h3 id="files-title">Project Files</h3>
-          <button id="refresh-project-files" type="button" class="button button-quiet" hidden>Refresh</button>
-          <button id="open-coding-history" type="button" class="button button-quiet" hidden>History &amp; Undo</button>
+          <div class="explorer-toolbar">
+            <h3 id="files-title" class="explorer-section-title">Explorer</h3>
+            <div class="explorer-actions">
+              <button id="refresh-project-files" type="button" class="icon-button icon-xs" data-icon="refresh" data-tooltip="Refresh Explorer (F5)" aria-label="Refresh Explorer" hidden></button>
+              <button id="collapse-project-files" type="button" class="icon-button icon-xs" data-icon="collapse" data-tooltip="Collapse Folders" aria-label="Collapse Folders" hidden></button>
+              <button id="open-coding-history" type="button" class="icon-button icon-xs" data-icon="history" data-tooltip="History &amp; Undo" aria-label="History &amp; Undo" hidden></button>
+            </div>
+          </div>
           <div id="project-tree" class="project-tree"></div>
         </section>
         <section id="project-chats-panel" class="project-chats" aria-label="Project Chats" hidden>
