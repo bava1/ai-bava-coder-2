@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { join, win32 } from 'node:path';
 import type { LibraryHandle } from 'koffi';
-import { ChatError } from '../../providers/llm-provider.cjs';
+import { ChatError } from '../../providers/contract/llm-provider.cjs';
 
 export class WorkspaceReadSizeError extends ChatError {
   constructor(readonly bytes: number) { super('The file exceeds the current read limit.'); }

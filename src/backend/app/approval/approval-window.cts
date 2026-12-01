@@ -1,8 +1,8 @@
 import { BrowserWindow, ipcMain, nativeTheme } from 'electron';
 import type { ApprovalDecision, Review } from '../../agent/security/approval-manager.cjs';
 import { approvalPreferences } from './approval-content.cjs';
-import { validateDesktopIpc } from '../desktop-validation.cjs';
-import { ChatError } from '../../providers/llm-provider.cjs';
+import { validateDesktopIpc } from '../ipc/ipc-validation.cjs';
+import { ChatError } from '../../providers/contract/llm-provider.cjs';
 
 const page = 'app://approval/approval.html';
 

@@ -1,5 +1,5 @@
 import type { AiModel } from './provider.cjs';
-import type { ExecutionLimits } from './agent.cjs';
+import type { ExecutionLimits } from './agent/index.cjs';
 
 export type ChatMode = 'demo' | 'chat' | 'inspect' | 'coding';
 export type ChatFormat = 'markdown' | 'text' | 'json';

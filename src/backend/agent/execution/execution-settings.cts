@@ -7,7 +7,7 @@ import {
   type AgentSettings,
   type AgentValues,
   type ExecutionLimits,
-} from '../../../shared/types/agent.cjs';
+} from '../../../shared/types/agent/index.cjs';
 
 export {
   agentPresets,

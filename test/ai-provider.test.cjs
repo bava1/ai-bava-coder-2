@@ -10,10 +10,10 @@ const {
   modelSupportsVision,
   providers,
   selectWorkspaceModel,
-} = require('../dist/backend/providers/ai-provider.cjs');
-const { ProviderKeyStore } = require('../dist/backend/providers/nvidia-key-store.cjs');
+} = require('../dist/backend/providers/index.cjs');
+const { ProviderKeyStore } = require('../dist/backend/providers/keys/provider-key-store.cjs');
 const { ChatSession } = require('../dist/backend/chat/chat-session.cjs');
-const { parseChatSettings } = require('../dist/backend/app/desktop-validation.cjs');
+const { parseChatSettings } = require('../dist/backend/app/ipc/ipc-validation.cjs');
 
 const headers = { 'Content-Type': 'text/event-stream; charset=utf-8' };
 const baiduFree = 'openrouter:baidu/ernie-5.5-flash-preview:free';
@@ -134,8 +134,8 @@ test('ProviderKeyStore stores independent NVIDIA and OpenRouter keys and ChatSes
 });
 
 test('testProviderConnection discovers models with free/tools/vision flags and ProviderCatalogStore persists them', async (t) => {
-  const { ProviderCatalogStore } = require('../dist/backend/providers/provider-catalog-store.cjs');
-  const { testProviderConnection } = require('../dist/backend/providers/ai-provider.cjs');
+  const { ProviderCatalogStore } = require('../dist/backend/providers/catalog/provider-catalog-store.cjs');
+  const { testProviderConnection } = require('../dist/backend/providers/index.cjs');
 
   const openRouterDiscovery = await testProviderConnection('openrouter', 'sk-or-valid', AbortSignal.timeout(5000), async (url) => {
     if (url.endsWith('/auth/key')) return Response.json({ data: { label: 'test' } });
@@ -286,9 +286,9 @@ test('retries OpenRouter 429 up to 3 times, honors X-RateLimit-Reset, and classi
 });
 
 test('ProviderRegistryStore adds preset/custom HTTPS providers, stores encrypted keys, discovers Gemini/OpenAI models, and routes ChatSession', async (t) => {
-  const { ProviderRegistryStore } = require('../dist/backend/providers/provider-registry-store.cjs');
-  const { ProviderCatalogStore } = require('../dist/backend/providers/provider-catalog-store.cjs');
-  const { testProviderConnection, isValidModelId } = require('../dist/backend/providers/ai-provider.cjs');
+  const { ProviderRegistryStore } = require('../dist/backend/providers/registry/provider-registry-store.cjs');
+  const { ProviderCatalogStore } = require('../dist/backend/providers/catalog/provider-catalog-store.cjs');
+  const { testProviderConnection, isValidModelId } = require('../dist/backend/providers/index.cjs');
 
   const dir = await mkdtemp(join(tmpdir(), 'ai-bava-dyn-prov-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
@@ -410,7 +410,7 @@ test('ProviderRegistryStore adds preset/custom HTTPS providers, stores encrypted
 test('handles Gemini finish_reason stop on tool_calls, synthesizes missing call IDs, and preserves extra_content across AgentCore turns', async () => {
   const { AgentCore, createInspectionRole } = require('../dist/backend/agent/core/agent-core.cjs');
   const { ToolRegistry } = require('../dist/backend/agent/core/tool-registry.cjs');
-  const { ProviderRegistryStore } = require('../dist/backend/providers/provider-registry-store.cjs');
+  const { ProviderRegistryStore } = require('../dist/backend/providers/registry/provider-registry-store.cjs');
   const dir = await mkdtemp(join(tmpdir(), 'ai-bava-gem-tools-'));
   try {
     const registry = new ProviderRegistryStore(join(dir, 'providers.json'));
@@ -496,8 +496,8 @@ test('handles Gemini finish_reason stop on tool_calls, synthesizes missing call 
 });
 
 test('serializes registry mutations and drops a late refresh for a removed provider', async (t) => {
-  const { ProviderRegistryStore } = require('../dist/backend/providers/provider-registry-store.cjs');
-  const { ProviderCatalogStore } = require('../dist/backend/providers/provider-catalog-store.cjs');
+  const { ProviderRegistryStore } = require('../dist/backend/providers/registry/provider-registry-store.cjs');
+  const { ProviderCatalogStore } = require('../dist/backend/providers/catalog/provider-catalog-store.cjs');
   const dir = await mkdtemp(join(tmpdir(), 'ai-bava-provider-race-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const registryPath = join(dir, 'registry.json');

@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import { ChatError } from '../../providers/llm-provider.cjs';
+import { ChatError } from '../../providers/contract/llm-provider.cjs';
 import { ToolRegistry, normalizeAlias } from '../core/tool-registry.cjs';
 import { workspaceParts, WorkspaceReadSizeError } from '../security/workspace-security.cjs';
 import type { WorkspaceRoot } from '../security/workspace-security.cjs';

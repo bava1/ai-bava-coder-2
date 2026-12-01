@@ -1,7 +1,7 @@
 import type { ChatService } from '../../core/adapter.mjs';
 import type { FeatureModule } from '../../core/module-contract.mjs';
 import type { StateHub } from '../../core/state-hub.mjs';
-import type { AgentUsage } from '../../../shared/types/agent.cjs';
+import type { AgentUsage } from '../../../shared/types/agent/index.cjs';
 import { setIcon } from '../../ui/ui-controls.mjs';
 
 export interface AgentActivityApi {

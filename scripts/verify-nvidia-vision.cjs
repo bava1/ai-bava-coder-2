@@ -2,8 +2,8 @@ const assert = require('node:assert/strict');
 const { resolve } = require('node:path');
 const { mkdirSync } = require('node:fs');
 const { app, nativeImage, safeStorage } = require('electron/main');
-const { NvidiaKeyStore } = require('../dist/backend/providers/nvidia-key-store.cjs');
-const { NvidiaProvider, nvidiaVisionModel } = require('../dist/backend/providers/nvidia-provider.cjs');
+const { NvidiaKeyStore } = require('../dist/backend/providers/keys/provider-key-store.cjs');
+const { NvidiaProvider, nvidiaVisionModel } = require('../dist/backend/providers/adapters/nvidia/nvidia-provider.cjs');
 
 const profile = resolve(process.argv[2]);
 const credential = process.argv[3];

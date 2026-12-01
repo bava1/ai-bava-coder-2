@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { ChatError, isRecord } from '../../../shared/utils/errors.cjs';
 import { workspaceParts } from '../security/workspace-security.cjs';
 import { supportsText, workspaceText } from '../execution/workspace-tools.cjs';
-import type { ChangeOperation, DiffLine, FileEdit, FilePreview } from '../../../shared/types/agent.cjs';
+import type { ChangeOperation, DiffLine, FileEdit, FilePreview } from '../../../shared/types/agent/index.cjs';
 
 export const editLimit = 128 * 1024;
 const lineLimit = 2000;

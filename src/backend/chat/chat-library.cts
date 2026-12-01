@@ -6,8 +6,8 @@ import {
   type ChatLibrary, type ChatMode, type ChatSearchResult, type ChatTurnRecord, type ContextSource,
   type ProjectMemory, type StoredAttachment,
 } from './chat-data.cjs';
-import { ChatError, isRecord } from '../providers/llm-provider.cjs';
-import { isAiModel } from '../providers/ai-provider.cjs';
+import { ChatError, isRecord } from '../providers/contract/llm-provider.cjs';
+import { isAiModel } from '../providers/index.cjs';
 
 export const chatPageSize = 60;
 const maxSnapshotBytes = 24 * 1024 * 1024;

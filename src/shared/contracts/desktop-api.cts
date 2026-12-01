@@ -1,5 +1,5 @@
 import type { AiModel, ProviderId } from '../types/provider.cjs';
-import type { AgentEvent, AgentSettings, agentPresets, customRanges, HistorySummary, TestRunResult } from '../types/agent.cjs';
+import type { AgentEvent, AgentSettings, agentPresets, customRanges, HistorySummary, TestRunResult } from '../types/agent/index.cjs';
 import type { DirectoryPage, FilePage, WorkspaceState } from '../types/workspace.cjs';
 import type { ApprovalSettings, ApprovalStatus } from '../types/approval.cjs';
 import type { PanelWidths } from '../utils/panel-layout.mjs';
@@ -8,7 +8,14 @@ import type {
   ChatLibraryResult, ChatTarget, ProjectChatRequest, ProjectChatResult,
 } from '../types/chat.cjs';
 
-export type { WorkspaceState };
+import type { ProviderConnectionStatus, ProviderHealth, ProviderModelEntry, ProviderSummary, ProviderPresetInfo, NvidiaKeyStatus,
+  NvidiaKeyResult, ProviderTestResult, AddProviderInput, ProviderMutationResult } from './provider-api.cjs';
+import type { ChatDelta, DesktopMenuAction, DesktopMenuRequest, ExecutionPhase, FilesChanged, ApprovalGeometry } from './chat-api.cjs';
+import type { SelectWorkspaceResult } from './workspace-api.cjs';
+
+export type * from './provider-api.cjs';
+export type * from './chat-api.cjs';
+export type * from './workspace-api.cjs';
 
 export type ThemeSource = 'dark' | 'light' | 'system';
 export interface ApplicationSettings {
@@ -21,103 +28,6 @@ export interface ChatSettings {
   mode: 'demo' | 'ai' | 'coding';
   model: AiModel;
 }
-
-export interface NvidiaKeyStatus {
-  saved: boolean;
-  availability: 'available' | 'unavailable' | 'unreadable';
-}
-
-export interface NvidiaKeyResult {
-  status: NvidiaKeyStatus;
-  error?: string;
-  state?: DesktopState;
-}
-
-export interface ProviderModelEntry {
-  id: string;
-  provider: ProviderId;
-  label: string;
-  free: boolean;
-  tools: boolean;
-  vision: boolean;
-  contextLength?: number;
-}
-
-export type ProviderConnectionStatus = {
-  checkedAt: number;
-  total: number;
-  freeCount: number;
-  toolCount: number;
-} | null;
-
-export type ProviderHealthState = 'idle' | 'checking' | 'connected' | 'error';
-
-export interface ProviderHealth {
-  status: ProviderHealthState;
-  checkedAt?: number;
-  error?: string;
-}
-
-export interface ProviderSummary {
-  id: ProviderId;
-  name: string;
-  baseUrl: string;
-  builtin: boolean;
-  presetId?: string;
-}
-
-export interface ProviderPresetInfo {
-  id: string;
-  name: string;
-  baseUrl: string;
-  placeholder: string;
-}
-
-export interface AddProviderInput {
-  presetId?: string;
-  name: string;
-  baseUrl?: string;
-}
-
-export interface ProviderMutationResult {
-  ok: boolean;
-  provider?: ProviderSummary;
-  error?: string;
-  state?: DesktopState;
-}
-
-export interface ProviderTestResult {
-  ok: boolean;
-  status?: ProviderConnectionStatus;
-  error?: string;
-  state?: DesktopState;
-}
-
-export interface ChatRequest {
-  id: string;
-  content: string;
-  inspectWorkspace?: boolean;
-  codingWorkspace?: boolean;
-}
-
-export interface ChatDelta extends ChatIdentity {
-  id: string;
-  text: string;
-}
-
-export type DesktopMenuAction = 'open' | 'refresh' | 'select' | 'copy-conversation' | 'clear-chat' | 'none';
-export type DesktopMenuRequest = { kind: 'project'; workspace: string; path: string; directory: boolean } |
-  { kind: 'chat'; role: string; selection: string; plain: string; markdown: string; code?: string } |
-  { kind: 'conversation'; hasMessages: boolean; canClear: boolean };
-export type ExecutionPhase = ChatIdentity & { id: string; phase: 'thinking' | 'workspace' | 'approval' | 'tests'; startedAt: number };
-export type FilesChanged = { workspace: string; paths: string[] };
-export type ApprovalGeometry = { id: string; x: number; y: number; width: number; height: number; top: number; bottom: number };
-
-export type ChatResult =
-  | { status: 'completed'; answer: string }
-  | { status: 'partial'; message: string; summary: string; code?: string }
-  | { status: 'stopped'; message?: string; summary?: string }
-  | { status: 'error'; message: string; code?: string };
 
 export interface DesktopPreferences {
   workspace: WorkspaceState;
@@ -159,10 +69,6 @@ export interface DesktopState extends DesktopPreferences {
     historyMiB: number;
   };
 }
-
-export type SelectWorkspaceResult =
-  | { outcome: 'cancelled' }
-  | { outcome: 'selected'; state: DesktopState };
 
 export interface DesktopApi {
   getState(): Promise<DesktopState>;

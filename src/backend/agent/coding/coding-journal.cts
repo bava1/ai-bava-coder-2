@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, rename, stat, unlink } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { ChatError, isRecord } from '../../../shared/utils/errors.cjs';
-import type { ChangeBatch, CodingRecord, FileEdit, HistorySummary } from '../../../shared/types/agent.cjs';
+import type { ChangeBatch, CodingRecord, FileEdit, HistorySummary } from '../../../shared/types/agent/index.cjs';
 
 export type { ChangeBatch, CodingRecord, HistorySummary };
 

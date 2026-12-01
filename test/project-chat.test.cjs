@@ -8,8 +8,8 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { ChatLibraryStore } = require('../dist/backend/chat/chat-library.cjs');
 const { ProjectChat, serializeChat } = require('../dist/backend/chat/project-chat.cjs');
 const { ChatSession } = require('../dist/backend/chat/chat-session.cjs');
-const { ChatError } = require('../dist/backend/providers/llm-provider.cjs');
-const { NvidiaProvider, nvidiaModels } = require('../dist/backend/providers/nvidia-provider.cjs');
+const { ChatError } = require('../dist/backend/providers/contract/llm-provider.cjs');
+const { NvidiaProvider, nvidiaModels } = require('../dist/backend/providers/adapters/nvidia/nvidia-provider.cjs');
 const { executionLimits, defaultAgentSettings } = require('../dist/backend/agent/execution/execution-settings.cjs');
 const { AgentPartialResult } = require('../dist/backend/agent/core/agent-core.cjs');
 

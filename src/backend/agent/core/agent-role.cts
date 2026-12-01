@@ -1,4 +1,4 @@
-import { ChatError, isRecord } from '../../providers/llm-provider.cjs';
+import { ChatError, isRecord } from '../../providers/contract/llm-provider.cjs';
 import type { ToolResult } from './tool-registry.cjs';
 
 const baseInstruction =

@@ -2,7 +2,7 @@ import { ipcMain, nativeTheme, WebContentsView } from 'electron';
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
 import type { ApprovalDecision, Review } from '../../../shared/types/approval.cjs';
 import { approvalPreferences } from './approval-content.cjs';
-import { validateDesktopIpc } from '../desktop-validation.cjs';
+import { validateDesktopIpc } from '../ipc/ipc-validation.cjs';
 import { ChatError } from '../../../shared/utils/errors.cjs';
 import { fitPanels, type PanelWidths } from '../../../shared/utils/panel-layout.mjs';
 import type { ApprovalGeometry } from '../../../shared/contracts/desktop-api.cjs';

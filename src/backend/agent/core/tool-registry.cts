@@ -1,5 +1,5 @@
-import { ChatError, isRecord } from '../../providers/llm-provider.cjs';
-import type { LlmToolDefinition } from '../../providers/llm-provider.cjs';
+import { ChatError, isRecord } from '../../providers/contract/llm-provider.cjs';
+import type { LlmToolDefinition } from '../../providers/contract/llm-provider.cjs';
 import { toolReviewContext } from '../security/approval-manager.cjs';
 
 export type ToolResult = { ok: true; data: unknown } | { ok: false; error: string; code?: string };

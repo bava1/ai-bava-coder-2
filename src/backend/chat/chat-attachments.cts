@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { open } from 'node:fs/promises';
 import { basename, extname, isAbsolute, join } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { ChatError } from '../providers/llm-provider.cjs';
+import { ChatError } from '../providers/contract/llm-provider.cjs';
 import type { StoredAttachment } from './chat-data.cjs';
 
 const images: Readonly<Record<string, string>> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };

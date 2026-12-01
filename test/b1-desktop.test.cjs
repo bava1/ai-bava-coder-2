@@ -4,9 +4,9 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test } = require('node:test');
 const { ChatSession } = require('../dist/backend/chat/chat-session.cjs');
-const { parseChatRequest, parseChatSettings, validateDesktopIpc } = require('../dist/backend/app/desktop-validation.cjs');
-const { NvidiaKeyStore } = require('../dist/backend/providers/nvidia-key-store.cjs');
-const { nvidiaModels } = require('../dist/backend/providers/nvidia-provider.cjs');
+const { parseChatRequest, parseChatSettings, validateDesktopIpc } = require('../dist/backend/app/ipc/ipc-validation.cjs');
+const { NvidiaKeyStore } = require('../dist/backend/providers/keys/provider-key-store.cjs');
+const { nvidiaModels } = require('../dist/backend/providers/adapters/nvidia/nvidia-provider.cjs');
 const { StateStore } = require('../dist/backend/storage/state-store.cjs');
 
 const id = '415e294d-d12e-4370-805b-60ebdc610384';

@@ -6,8 +6,8 @@ import { chatRequestBytes, type ChatAttempt, type ChatDocument, type ChatFormat,
 import { visibleTurn, type ChatLibraryStore } from './chat-library.cjs';
 import type { ChatSession } from './chat-session.cjs';
 import type { ExecutionPhase } from '../../shared/contracts/desktop-api.cjs';
-import { ChatError, type ImagePart } from '../providers/llm-provider.cjs';
-import { modelContextBytes, modelSpec, selectWorkspaceModel, type AiModel, type ModelSpec } from '../providers/ai-provider.cjs';
+import { ChatError, type ImagePart } from '../providers/contract/llm-provider.cjs';
+import { modelContextBytes, modelSpec, selectWorkspaceModel, type AiModel, type ModelSpec } from '../providers/index.cjs';
 
 interface Environment {
   path: string | null;

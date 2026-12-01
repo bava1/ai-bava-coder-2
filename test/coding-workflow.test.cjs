@@ -9,7 +9,7 @@ const { CodingJournal } = require('../dist/backend/agent/coding/coding-journal.c
 const { ApprovalManager } = require('../dist/backend/agent/security/approval-manager.cjs');
 const { WorkspaceRoot } = require('../dist/backend/agent/security/workspace-security.cjs');
 const { createWorkspaceTools } = require('../dist/backend/agent/execution/workspace-tools.cjs');
-const { NvidiaProvider, nvidiaToolModel } = require('../dist/backend/providers/nvidia-provider.cjs');
+const { NvidiaProvider, nvidiaToolModel } = require('../dist/backend/providers/adapters/nvidia/nvidia-provider.cjs');
 
 const winTest = (name, execute) => test(name, { skip: process.platform !== 'win32' || process.arch !== 'x64' }, execute);
 const signal = new AbortController().signal;

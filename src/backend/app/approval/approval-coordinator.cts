@@ -8,8 +8,8 @@ import type { CodingManager } from '../../agent/coding/coding-manager.cjs';
 import { approvalDetails } from '../../approval/approval-history.cjs';
 import type { ChatLibraryStore } from '../../chat/chat-library.cjs';
 import type { ProjectChat } from '../../chat/project-chat.cjs';
-import { parseRequestId } from '../desktop-validation.cjs';
-import type { WindowState } from '../window-state.cjs';
+import { parseRequestId } from '../ipc/ipc-validation.cjs';
+import type { WindowState } from '../windows/window-state.cjs';
 import { ApprovalWindow } from './approval-window.cjs';
 import { InlineApproval } from './inline-approval.cjs';
 

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
-import { ChatError } from '../../providers/llm-provider.cjs';
+import { ChatError } from '../../providers/contract/llm-provider.cjs';
 import type { TestRunResult } from '../coding/coding-process.cjs';
 import type { ToolRegistry } from '../core/tool-registry.cjs';
 

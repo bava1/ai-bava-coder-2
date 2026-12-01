@@ -1,6 +1,6 @@
 import type { SettingsService } from '../../core/adapter.mjs';
 import type { FeatureModule } from '../../core/module-contract.mjs';
-import type { AgentProfile, AgentValues } from '../../../shared/types/agent.cjs';
+import type { AgentProfile, AgentValues } from '../../../shared/types/agent/index.cjs';
 import type { ChatSettings, DesktopState } from '../../../shared/contracts/desktop-api.cjs';
 import type { ChatLibrary, ChatTarget, ProjectMemory } from '../../../shared/types/chat.cjs';
 import type { ApprovalMode, ApprovalSettings, Permission } from '../../../shared/types/approval.cjs';

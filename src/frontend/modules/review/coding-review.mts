@@ -1,7 +1,7 @@
 import type { ReviewService } from '../../core/adapter.mjs';
 import type { FeatureModule } from '../../core/module-contract.mjs';
 import type { ChatIdentity } from '../../../shared/types/chat.cjs';
-import type { TestRunResult } from '../../../shared/types/agent.cjs';
+import type { TestRunResult } from '../../../shared/types/agent/index.cjs';
 
 export interface CodingReviewApi {
   show: (chatId: string) => void;

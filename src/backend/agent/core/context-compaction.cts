@@ -1,5 +1,5 @@
-import { isRecord } from '../../providers/llm-provider.cjs';
-import type { AgentMessage, LlmToolDefinition } from '../../providers/llm-provider.cjs';
+import { isRecord } from '../../providers/contract/llm-provider.cjs';
+import type { AgentMessage, LlmToolDefinition } from '../../providers/contract/llm-provider.cjs';
 
 const compactedMarker = '[Earlier conversation context automatically compacted to stay within model context limits.]';
 const compactedReferenceNote =

@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { ChatError, isRecord } from '../../providers/llm-provider.cjs';
+import { ChatError, isRecord } from '../../providers/contract/llm-provider.cjs';
 import type { ApprovalManager } from '../security/approval-manager.cjs';
 import type { Authorize } from '../security/approval-policy.cjs';
 import type { AgentEvent } from '../core/agent-core.cjs';

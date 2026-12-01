@@ -1,4 +1,4 @@
-import { ChatError } from '../../providers/llm-provider.cjs';
+import { ChatError } from '../../providers/contract/llm-provider.cjs';
 
 export type DevelopmentInput = {
   command: string;

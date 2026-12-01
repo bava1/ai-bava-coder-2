@@ -1,4 +1,4 @@
-import type { FilePreview } from './agent.cjs';
+import type { FilePreview } from './agent/index.cjs';
 
 export const permissionNames = {
   create: 'Create Files',

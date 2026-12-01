@@ -7,12 +7,12 @@ import type { ApprovalPolicyManager } from '../../agent/security/approval-policy
 import type { ChatLibraryStore } from '../../chat/chat-library.cjs';
 import type { ChatSession } from '../../chat/chat-session.cjs';
 import type { ProjectChat } from '../../chat/project-chat.cjs';
-import type { ProviderCatalogStore } from '../../providers/provider-catalog-store.cjs';
-import type { ProviderKeyStore } from '../../providers/nvidia-key-store.cjs';
-import type { ProviderRegistryStore } from '../../providers/provider-registry-store.cjs';
+import type { ProviderCatalogStore } from '../../providers/catalog/provider-catalog-store.cjs';
+import type { ProviderKeyStore } from '../../providers/keys/provider-key-store.cjs';
+import type { ProviderRegistryStore } from '../../providers/registry/provider-registry-store.cjs';
 import type { StateStore } from '../../storage/state-store.cjs';
-import type { DesktopChats } from '../chat-desktop.cjs';
-import type { WindowState } from '../window-state.cjs';
+import type { DesktopChats } from './handlers/chat-desktop.cjs';
+import type { WindowState } from '../windows/window-state.cjs';
 import type { ApprovalCoordinator } from '../approval/approval-coordinator.cjs';
 
 export interface AppIpcContext {

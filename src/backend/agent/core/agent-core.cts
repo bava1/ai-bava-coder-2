@@ -1,10 +1,10 @@
-import { ChatError, isRecord } from '../../providers/llm-provider.cjs';
-import type { AgentMessage, AgentProvider, LlmMessage, LlmToolCall } from '../../providers/llm-provider.cjs';
+import { ChatError, isRecord } from '../../providers/contract/llm-provider.cjs';
+import type { AgentMessage, AgentProvider, LlmMessage, LlmToolCall } from '../../providers/contract/llm-provider.cjs';
 import type { ToolRegistry } from './tool-registry.cjs';
 import type { ToolResult } from './tool-registry.cjs';
 import { workspaceLimits, workspaceText } from '../execution/workspace-tools.cjs';
 import { defaultAgentSettings, executionLimits } from '../execution/execution-settings.cjs';
-import type { AgentEvent, AgentEventType, AgentUsage, ExecutionLimits } from '../../../shared/types/agent.cjs';
+import type { AgentEvent, AgentEventType, AgentUsage, ExecutionLimits } from '../../../shared/types/agent/index.cjs';
 import { compactContext } from './context-compaction.cjs';
 import {
   AgentCancelledResult,

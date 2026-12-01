@@ -1,9 +1,9 @@
 import type { ChatRequest, ChatResult, ChatSettings } from '../../shared/contracts/desktop-api.cjs';
-import { ChatError } from '../providers/llm-provider.cjs';
-import type { ImagePart, LlmMessage, LlmProvider } from '../providers/llm-provider.cjs';
+import { ChatError } from '../providers/contract/llm-provider.cjs';
+import type { ImagePart, LlmMessage, LlmProvider } from '../providers/contract/llm-provider.cjs';
 import type { ConversationMessage } from './chat-data.cjs';
-import type { AiModel, ModelSpec, ProviderId } from '../providers/ai-provider.cjs';
-import { isBuiltinProviderId, modelContextBytes, modelSpec, providers, selectWorkspaceModel } from '../providers/ai-provider.cjs';
+import type { AiModel, ModelSpec, ProviderId } from '../providers/index.cjs';
+import { isBuiltinProviderId, modelContextBytes, modelSpec, providers, selectWorkspaceModel } from '../providers/index.cjs';
 import type { AgentCore, AgentEvent, AgentRole } from '../agent/core/agent-core.cjs';
 import { AgentCancelledResult, AgentPartialResult, agentLimits, createCodingRole, createInspectionRole, taskRequirements } from '../agent/core/agent-core.cjs';
 import type { ExecutionLimits } from '../agent/execution/execution-settings.cjs';

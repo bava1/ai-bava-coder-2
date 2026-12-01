@@ -4,8 +4,8 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { AgentCore, AgentPartialResult, agentLimits, createCodingRole, taskRequirements } = require('../dist/backend/agent/core/agent-core.cjs');
 const { ToolRegistry } = require('../dist/backend/agent/core/tool-registry.cjs');
 const { ChatSession } = require('../dist/backend/chat/chat-session.cjs');
-const { ChatError } = require('../dist/backend/providers/llm-provider.cjs');
-const { nvidiaModels } = require('../dist/backend/providers/nvidia-provider.cjs');
+const { ChatError } = require('../dist/backend/providers/contract/llm-provider.cjs');
+const { nvidiaModels } = require('../dist/backend/providers/adapters/nvidia/nvidia-provider.cjs');
 
 const call = (name = 'list_directory', id = 'call_a') => ({ id, type: 'function', function: { name, arguments: '{}' } });
 const definition = { type: 'function', function: { name: 'list_directory', description: 'read', parameters: {} } };

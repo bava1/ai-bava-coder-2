@@ -3,7 +3,7 @@ import { lstat, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { ChatError } from '../../../shared/utils/errors.cjs';
 import { workspaceText } from '../execution/workspace-tools.cjs';
-import type { NodeTestDiagnostic, TestRunResult } from '../../../shared/types/agent.cjs';
+import type { NodeTestDiagnostic, TestRunResult } from '../../../shared/types/agent/index.cjs';
 
 export type { NodeTestDiagnostic, TestRunResult };
 
