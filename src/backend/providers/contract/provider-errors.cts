@@ -4,8 +4,9 @@ export const maxEventLength = 256 * 1024;
 export const maxResponseLength = 64 * 1024;
 export const retryableStatuses = new Set([408, 429, 500, 502, 503, 504]);
 export const maxTransientRetries = 2;
-export const maxRateLimitRetries = 3;
-export const maxRetryWaitMs = 30_000;
+export const maxRateLimitRetries = 5;
+export const maxRetryWaitMs = 60_000;
+export const maxBackoffDelayMs = 30_000;
 
 const quotaCodes = new Set([
   'insufficient_quota',
@@ -64,7 +65,7 @@ export function retryDelay(
   const fromHeader = headerRetryDelay(headers, status);
   if (fromHeader !== undefined) return fromHeader;
   const base = status === 429 ? rateLimitBaseMs : transientBaseMs;
-  return base * 2 ** attempt;
+  return Math.min(maxBackoffDelayMs, base * 2 ** attempt);
 }
 
 export function invalidToolCall(providerName: string, detail: string): ChatError {

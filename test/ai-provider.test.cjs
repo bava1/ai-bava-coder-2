@@ -192,12 +192,13 @@ test('testProviderConnection discovers models with free/tools/vision flags and P
   assert.equal(reloaded.workspaceMap()['nvidia/nemotron-3.5-lightning-30b-a3b'], 'nvidia/nemotron-3.5-super-vl-120b-a12b');
 });
 
-test('retries OpenRouter 429 up to 3 times, honors X-RateLimit-Reset, and classifies rate-limit vs daily quota safely', async () => {
+test('retries OpenRouter 429 up to 5 times, honors X-RateLimit-Reset, emits retry status, and classifies rate-limit vs daily quota safely', async () => {
   const tools = [{ type: 'function', function: { name: 'list_directory', description: 'List files', parameters: {} } }];
   let attempts = 0;
+  const statuses = [];
   const retrying = new OpenAiProvider(async () => {
     attempts++;
-    if (attempts <= 3) {
+    if (attempts <= 5) {
       return Response.json(
         { error: { code: 429, message: 'Provider returned error', metadata: { raw: 'upstream temporarily rate-limited' } } },
         { status: 429 },
@@ -207,7 +208,7 @@ test('retries OpenRouter 429 up to 3 times, honors X-RateLimit-Reset, and classi
       'data: ' + JSON.stringify({ choices: [{ delta: { content: 'Recovered after 429' }, finish_reason: 'stop' }] }) + '\n\ndata: [DONE]\n\n',
       { headers },
     );
-  }, 10_000, undefined, { rateLimitBaseMs: 5, transientBaseMs: 5 });
+  }, 10_000, undefined, { rateLimitBaseMs: 2, transientBaseMs: 2 });
 
   const chunks = [];
   for await (const delta of retrying.streamTools({
@@ -216,11 +217,14 @@ test('retries OpenRouter 429 up to 3 times, honors X-RateLimit-Reset, and classi
     apiKey: 'or-test-key',
     signal: new AbortController().signal,
     tools,
+    onProgress: (progress) => { if (progress.statusText) statuses.push(progress.statusText); },
   })) {
     chunks.push(delta);
   }
-  assert.equal(attempts, 4);
+  assert.equal(attempts, 6);
   assert.equal(chunks.join(''), 'Recovered after 429');
+  assert.equal(statuses.length, 5);
+  assert.match(statuses[0], /OpenRouter rate limit — retrying in \d+s \(attempt 1\/5\)/);
 
   let resetAttempts = 0;
   const withResetHeader = new OpenAiProvider(async () => {

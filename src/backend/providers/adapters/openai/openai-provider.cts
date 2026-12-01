@@ -99,6 +99,13 @@ export class OpenAiProvider implements LlmProvider<AiModel>, AgentProvider<AiMod
         const wait = retryDelay(response.headers, attempt, response.status, transientBaseMs, rateLimitBaseMs);
         if (attempt >= maxAttempt || !retryableStatuses.has(response.status) ||
             failure.code === 'provider_quota' || wait > maxRetryWaitMs) throw failure;
+        if (response.status === 429 && onProgress) {
+          const seconds = Math.max(1, Math.ceil(wait / 1000));
+          onProgress({
+            argumentChars: 0,
+            statusText: `${providerName} rate limit — retrying in ${seconds}s (attempt ${attempt + 1}/${maxAttempt})...`,
+          });
+        }
         await delay(wait, undefined, { signal: requestSignal });
       }
       if (!response.body || !/^text\/event-stream(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')) {

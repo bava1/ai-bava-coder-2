@@ -40,6 +40,6 @@ export interface AgentProvider<Model extends string> {
     messages: readonly AgentMessage[];
     tools: LlmToolDefinition[];
     requireComplete?: boolean;
-    onProgress?: (progress: { toolName?: string; argumentChars: number }) => void;
+    onProgress?: (progress: { toolName?: string; argumentChars: number; statusText?: string }) => void;
   }): AsyncGenerator<string, LlmToolCall[]>;
 }

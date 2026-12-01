@@ -403,7 +403,11 @@ export class AgentCore<Model extends string> {
         };
         const stream = this.provider.streamTools({
           apiKey: task.apiKey, model: task.model, messages: requestMessages, signal, tools: definitions, requireComplete: role.requireComplete,
-          onProgress: ({ toolName, argumentChars }) => {
+          onProgress: ({ toolName, argumentChars, statusText }) => {
+            if (statusText) {
+              event('llm_request_started', 'Thinking', statusText, step);
+              return;
+            }
             const kb = (argumentChars / 1024).toFixed(1);
             event('agent_responding', 'Responding',
               toolName ? `Generating ${toolName} (${kb} KB)...` : `Generating tool call (${kb} KB)...`, step, toolName);
