@@ -81,7 +81,7 @@ export function createSnapshot(deps: SnapshotDeps): () => Promise<DesktopState> 
         workspaceModel: resolvedWorkspaceModel,
         workspaceModels,
         fileKiB: workspaceLimits.fileBytes / 1024,
-        workspaceReadKiB: executionLimits(agent).readBytes / 1024,
+        workspaceReadKiB: agent.profile === 'unlimited' ? 0 : executionLimits(agent).readBytes / 1024,
         directoryEntries: workspaceLimits.results,
         testTimeoutSeconds: testTimeoutMs / 1000,
         testOutputKiB: outputMax / 1024,

@@ -230,7 +230,7 @@ export class AgentCore<Model extends string> {
     const activeElapsedMs = () => Math.max(0, (pauseStarted ?? performance.now()) - started - pausedMs);
     const armTimeout = () => {
       if (timeoutTimer) clearTimeout(timeoutTimer);
-      if (pauseStarted !== undefined || timeoutController.signal.aborted) return;
+      if (!Number.isFinite(limits.timeoutMs) || limits.timeoutMs > 2_147_483_647 || pauseStarted !== undefined || timeoutController.signal.aborted) return;
       const remaining = Math.max(0, limits.timeoutMs - activeElapsedMs());
       timeoutTimer = setTimeout(() => timeoutController.abort(timeoutLimit), remaining);
       timeoutTimer.unref();
@@ -260,9 +260,12 @@ export class AgentCore<Model extends string> {
       let safeDetail: string;
       try { safeDetail = workspaceText(Buffer.from(detail)).slice(0, 1300); }
       catch { safeDetail = 'Details withheld because they may contain sensitive data.'; }
+      const unlimited = limits.profile === 'unlimited';
       task.onEvent({ id: task.id, time: Date.now(), type, state, detail: safeDetail, step, tool, ...(operation && { operation }),
-        usage: { profile: limits.profile, steps: stepsUsed, maxSteps: limits.steps, calls: callsUsed, maxCalls: limits.calls,
-          elapsedMs: Math.floor(activeElapsedMs()), timeoutMs: limits.timeoutMs, readBytes, maxReadBytes: limits.readBytes } });
+        usage: { profile: limits.profile, steps: stepsUsed, maxSteps: !unlimited && Number.isFinite(limits.steps) ? limits.steps : 0,
+          calls: callsUsed, maxCalls: !unlimited && Number.isFinite(limits.calls) ? limits.calls : 0,
+          elapsedMs: Math.floor(activeElapsedMs()), timeoutMs: !unlimited && Number.isFinite(limits.timeoutMs) ? limits.timeoutMs : 0,
+          readBytes, maxReadBytes: !unlimited && Number.isFinite(limits.readBytes) ? limits.readBytes : 0 } });
     };
     let tools: Awaited<ReturnType<AgentTask<Model>['openTools']>> | undefined;
     let resultsBytes = 0;
@@ -329,7 +332,7 @@ export class AgentCore<Model extends string> {
           if (partialNoEvidence) throw new AgentPartialResult(partialNoEvidence.message, localSummary(), partialNoEvidence.code);
           throw finishReason;
         }
-        const reserveExplanation = role.reserveTimeForSummary && stepsUsed > 0 && limits.timeoutMs - activeElapsedMs() <= 12_000;
+        const reserveExplanation = role.reserveTimeForSummary && stepsUsed > 0 && Number.isFinite(limits.timeoutMs) && limits.timeoutMs <= 2_147_483_647 && limits.timeoutMs - activeElapsedMs() <= 12_000;
         if ((evidence.size || diagnostics.size) && (finishReason || step === limits.steps || reserveExplanation)) {
           const reason = finishReason ?? (step === limits.steps ? stepLimit :
             new ChatError('Agent reserved the remaining time to report verified progress.', 'execution_timeout'));

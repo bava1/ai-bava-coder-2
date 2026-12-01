@@ -20,12 +20,12 @@ export {
 };
 
 export function defaultAgentSettings(): AgentSettings {
-  return { profile: 'standard', custom: { ...agentPresets.standard } };
+  return { profile: 'unlimited', custom: { ...agentPresets.standard } };
 }
 
 export function parseAgentSettings(input: unknown): AgentSettings {
   if (!isRecord(input) || typeof input.profile !== 'string' ||
-      (input.profile !== 'custom' && !Object.hasOwn(agentPresets, input.profile)) || !isRecord(input.custom)) {
+      (input.profile !== 'custom' && input.profile !== 'unlimited' && !Object.hasOwn(agentPresets, input.profile)) || !isRecord(input.custom)) {
     throw new Error('Select a valid execution profile and enter all Custom limits.');
   }
   const values = input.custom;
@@ -40,6 +40,16 @@ export function parseAgentSettings(input: unknown): AgentSettings {
 }
 
 export function executionLimits(settings: AgentSettings): ExecutionLimits {
+  if (settings.profile === 'unlimited') {
+    return {
+      profile: 'unlimited',
+      steps: Number.MAX_SAFE_INTEGER,
+      calls: Number.MAX_SAFE_INTEGER,
+      timeoutMs: Number.MAX_SAFE_INTEGER,
+      readBytes: Number.MAX_SAFE_INTEGER,
+      ...fixedAgentBudgets,
+    };
+  }
   const values = settings.profile === 'custom' ? settings.custom : agentPresets[settings.profile];
   return {
     profile: settings.profile,

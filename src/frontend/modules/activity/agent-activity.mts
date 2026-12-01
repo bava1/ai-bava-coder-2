@@ -126,17 +126,18 @@ export function createActivityModule(
         latestUsage = usage;
         usageSection.hidden = false;
         usageProfile.textContent = profileName(usage.profile);
-        const seconds = Math.round(Math.min(usage.elapsedMs, usage.timeoutMs) / 100) / 10;
+        const unlimited = usage.profile === 'unlimited';
+        const seconds = Math.round((unlimited ? usage.elapsedMs : Math.min(usage.elapsedMs, usage.timeoutMs)) / 100) / 10;
         const read = usage.readBytes > 0 && usage.readBytes < 1024 ? `${usage.readBytes} B` : String(+(usage.readBytes / 1024).toFixed(1));
         for (const { id, value, max, text } of [
-          { id: 'steps', value: usage.steps, max: usage.maxSteps, text: `${usage.steps} / ${usage.maxSteps}` },
-          { id: 'calls', value: usage.calls, max: usage.maxCalls, text: `${usage.calls} / ${usage.maxCalls}` },
-          { id: 'time', value: usage.elapsedMs, max: usage.timeoutMs, text: `${seconds} / ${usage.timeoutMs / 1000} sec` },
-          { id: 'read', value: usage.readBytes, max: usage.maxReadBytes, text: `${read} / ${usage.maxReadBytes / 1024} KiB` },
+          { id: 'steps', value: usage.steps, max: usage.maxSteps, text: unlimited ? `${usage.steps} / ∞` : `${usage.steps} / ${usage.maxSteps}` },
+          { id: 'calls', value: usage.calls, max: usage.maxCalls, text: unlimited ? `${usage.calls} / ∞` : `${usage.calls} / ${usage.maxCalls}` },
+          { id: 'time', value: usage.elapsedMs, max: usage.timeoutMs, text: unlimited ? `${seconds} sec` : `${seconds} / ${usage.timeoutMs / 1000} sec` },
+          { id: 'read', value: usage.readBytes, max: usage.maxReadBytes, text: unlimited ? `${read} KiB` : `${read} / ${usage.maxReadBytes / 1024} KiB` },
         ]) {
           const meter = el<HTMLProgressElement>('usage-' + id + '-meter');
-          meter.max = max;
-          meter.value = value;
+          meter.max = max > 0 ? max : 1;
+          meter.value = max > 0 ? value : 0;
           el('usage-' + id).textContent = text;
         }
         if (reviewing) scroller.scrollTop += events.getBoundingClientRect().top - before;

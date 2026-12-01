@@ -5,7 +5,7 @@ export const agentPresets = {
   deep: { steps: 150, calls: 400, timeoutSeconds: 3600, readKiB: 32768 },
 } as const;
 
-export type AgentProfile = keyof typeof agentPresets | 'custom';
+export type AgentProfile = keyof typeof agentPresets | 'custom' | 'unlimited';
 export type AgentValues = { steps: number; calls: number; timeoutSeconds: number; readKiB: number };
 export type AgentSettings = { profile: AgentProfile; custom: AgentValues };
 

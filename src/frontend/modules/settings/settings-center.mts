@@ -14,6 +14,7 @@ export interface SettingsCenterApi {
 }
 
 const descriptions: Record<AgentProfile, string> = {
+  unlimited: 'No step, call, time or read limits; stops on completion, Stop, or stall.',
   quick: 'Fast inspection and simple tasks.',
   standard: 'Everyday project analysis and coding.',
   deep: 'Extended analysis of larger projects.',
@@ -87,17 +88,20 @@ export function setupSettingsCenter(service: SettingsService, applied: (state: D
   function renderProfile(): void {
     if (!state) return;
     shownProfile = profile.value as AgentProfile;
+    const unlimited = shownProfile === 'unlimited';
     const editable = shownProfile === 'custom';
-    const values = shownProfile === 'custom' ? custom : state.configuration.presets[shownProfile];
+    const values = shownProfile === 'custom' ? custom : shownProfile === 'unlimited' ? undefined : state.configuration.presets[shownProfile];
     input('agent-profile-description').textContent = descriptions[shownProfile];
     for (const key of keys) {
       const { min, max } = state.configuration.ranges[key];
+      limits[key].disabled = unlimited;
       limits[key].readOnly = !editable;
       limits[key].setAttribute('aria-invalid', 'false');
       limits[key].min = String(min);
       limits[key].max = String(max);
-      limits[key].value = String(values[key]);
-      limits[key].title = editable ? `Allowed range: ${min}–${max}` : 'Fixed by this profile';
+      limits[key].placeholder = unlimited ? '∞' : '';
+      limits[key].value = values ? String(values[key]) : '';
+      limits[key].title = unlimited ? 'No limit in Unlimited profile' : editable ? `Allowed range: ${min}–${max}` : 'Fixed by this profile';
     }
   }
 

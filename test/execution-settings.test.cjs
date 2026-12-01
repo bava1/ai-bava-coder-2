@@ -37,6 +37,19 @@ test('Custom resolves user settings and validates limits at both range endpoints
   assert.throws(() => parseAgentSettings({ profile: 'custom' }), /all Custom limits/);
 });
 
+test('unlimited is the default profile and removes step, call, time and read limits while keeping safety budgets', () => {
+  const defaults = defaultAgentSettings();
+  assert.equal(defaults.profile, 'unlimited');
+  const parsed = parseAgentSettings({ profile: 'unlimited', custom: agentPresets.standard });
+  assert.equal(parsed.profile, 'unlimited');
+  const limits = executionLimits(parsed);
+  assert.deepEqual([limits.steps, limits.calls, limits.timeoutMs, limits.readBytes],
+    [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER]);
+  assert.equal(limits.resultBytes, 24 * 1024);
+  assert.equal(limits.totalResultBytes, 256 * 1024);
+  assert.equal(limits.contextBytes, 400 * 1024);
+});
+
 async function stateFile(t) {
   const base = resolve(__dirname, '..', '.local');
   await fs.mkdir(base, { recursive: true });
