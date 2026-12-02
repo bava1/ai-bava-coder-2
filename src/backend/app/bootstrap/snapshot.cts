@@ -1,3 +1,4 @@
+import { cpus, platform, release, totalmem } from 'node:os';
 import type { DesktopState, ProviderHealth } from '../../../shared/contracts/desktop-api.cjs';
 import type { ProviderId } from '../../../shared/types/provider.cjs';
 import { maxBytes, maxRecords } from '../../agent/coding/coding-journal.cjs';
@@ -89,6 +90,11 @@ export function createSnapshot(deps: SnapshotDeps): () => Promise<DesktopState> 
         testMemoryMiB,
         historySessions: maxRecords,
         historyMiB: maxBytes / 1024 ** 2,
+        host: {
+          os: `${platform()} ${release()}`,
+          cpu: cpus()[0]?.model?.trim() || 'Unknown',
+          ramGiB: Math.round((totalmem() / 1024 ** 3) * 10) / 10,
+        },
       },
     };
   };

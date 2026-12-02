@@ -7,11 +7,20 @@ export type LlmMessage =
   | { role: 'system' | 'user' | 'assistant'; content: string }
   | { role: 'user'; content: ({ type: 'text'; text: string } | ImagePart)[] };
 
+export interface LlmUsageSnapshot {
+  inputTokens?: number;
+  outputTokens?: number;
+  totalTokens?: number;
+  cachedTokens?: number;
+  costUsd?: number;
+}
+
 export interface LlmRequest<Model extends string> {
   model: Model;
   messages: readonly LlmMessage[];
   apiKey: string;
   signal: AbortSignal;
+  onUsage?: (usage: LlmUsageSnapshot) => void;
 }
 
 export interface LlmProvider<Model extends string> {
@@ -40,6 +49,6 @@ export interface AgentProvider<Model extends string> {
     messages: readonly AgentMessage[];
     tools: LlmToolDefinition[];
     requireComplete?: boolean;
-    onProgress?: (progress: { toolName?: string; argumentChars: number; statusText?: string }) => void;
+    onProgress?: (progress: { toolName?: string; argumentChars: number; statusText?: string; retry?: boolean }) => void;
   }): AsyncGenerator<string, LlmToolCall[]>;
 }

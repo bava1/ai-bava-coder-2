@@ -86,6 +86,10 @@ function sameWorkspace(current: () => string | null, workspace: string, signal: 
   if (current() !== workspace) throw new ChatError('The Workspace selection changed.');
 }
 
+function isDocOnlyChange(paths: readonly string[]): boolean {
+  return paths.length > 0 && paths.every((p) => /\.(?:md|mdx|txt)$/i.test(p));
+}
+
 export class CodingManager {
   private undoController?: AbortController;
   private readonly servers: ManagedServers;
@@ -295,13 +299,15 @@ export class CodingManager {
             record.batch.phase = 'applied';
             revision++;
             for (const fingerprint of fingerprints) appliedEdits.add(fingerprint);
-            lastTest = undefined;
-            report({ files: 'applied', tests: outcome.tests === 'not run' ? 'not run' : 'outdated' });
-            action('File changes applied and verified.');
+            const changedPaths = edits.map(({ path }) => path.replaceAll('\\', '/'));
+            const keepPassedTests = lastTest?.status === 'passed' && isDocOnlyChange(changedPaths);
+            if (!keepPassedTests) lastTest = undefined;
+            report({ files: 'applied', tests: keepPassedTests ? outcome.tests : (outcome.tests === 'not run' ? 'not run' : 'outdated') });
+            action('File changes applied and verified: ' + changedPaths.join(', '));
             await this.journal.save(record);
-            this.publishFiles?.(workspace, edits.map(({ path }) => path));
-            return { status: 'applied', files: edits.map(({ path }) => path),
-              changes: edits.map(({ path }, index) => ({ path, operation: operations[index] })),
+            this.publishFiles?.(workspace, changedPaths);
+            return { status: 'applied', files: changedPaths,
+              changes: edits.map(({ path }, index) => ({ path: path.replaceAll('\\', '/'), operation: operations[index] })),
               description, tests: outcome.tests };
           },
         });
@@ -428,17 +434,21 @@ export class CodingManager {
             this.publishApproval?.('File changes · ' + deleteApproval.method);
             await root.updateFiles([{ path: relPath, expected: bytes, replacement: null }], signal);
             revision++;
-            lastTest = undefined;
-            if (outcome.tests !== 'not run') report({ tests: 'outdated' });
+            const normalizedRelPath = relPath.replaceAll('\\', '/');
+            const keepPassedTests = lastTest?.status === 'passed' && isDocOnlyChange([normalizedRelPath]);
+            if (!keepPassedTests) {
+              lastTest = undefined;
+              if (outcome.tests !== 'not run') report({ tests: 'outdated' });
+            }
             report({ files: 'applied' });
-            action('Removed: ' + relPath);
+            action('Removed: ' + normalizedRelPath);
             await this.journal.save(record);
-            this.publishFiles?.(workspace, [relPath]);
+            this.publishFiles?.(workspace, [normalizedRelPath]);
             return {
               status: 'applied',
-              changes: [{ path: relPath, operation: 'remove' }],
+              changes: [{ path: normalizedRelPath, operation: 'remove' }],
               description,
-              files: [relPath],
+              files: [normalizedRelPath],
               operations: ['remove'],
               tests: outcome.tests,
             };

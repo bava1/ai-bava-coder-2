@@ -57,6 +57,12 @@ export function setupChatUx(desktop: Pick<ChatService, 'copyChatText' | 'showCon
   }).observe(messages);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) updateClock?.(); });
 
+  const bar = document.querySelector<HTMLElement>('#chat-status-bar');
+  const barLabel = document.querySelector<HTMLElement>('#chat-status-label');
+  const barStep = document.querySelector<HTMLElement>('#chat-status-step');
+  const barTimer = document.querySelector<HTMLElement>('#chat-status-timer');
+  let runStartedAt = 0;
+
   function stopWaiting(): void {
     if (timer !== undefined) window.clearInterval(timer);
     timer = undefined;
@@ -65,29 +71,62 @@ export function setupChatUx(desktop: Pick<ChatService, 'copyChatText' | 'showCon
     row.remove();
   }
 
+  function startStatusBar(status: string, startedAt?: number): void {
+    if (!bar || !barLabel || !barTimer) return;
+    if (timer !== undefined) window.clearInterval(timer);
+    bar.hidden = false;
+    bar.dataset.state = 'running';
+    barLabel.textContent = status;
+    const start = startedAt ?? (runStartedAt || (performance.timeOrigin + performance.now()));
+    if (!runStartedAt) runStartedAt = start;
+    updateClock = () => {
+      barTimer.textContent = formatElapsed((performance.timeOrigin + performance.now()) - runStartedAt);
+    };
+    updateClock();
+    timer = window.setInterval(updateClock, 1000);
+  }
+
   function showWaiting(body: HTMLElement, status: string, phase?: ExecutionPhase): void {
     const article = body.closest<HTMLElement>('.message')!;
-    mutate(() => {
-      stopWaiting();
-      article.hidden = !body.textContent;
-      waiting = article;
-      if (article.hidden) article.before(row);
-      else article.after(row);
-      label.textContent = status;
-      const thinking = phase?.phase === 'thinking';
-      dots.hidden = !thinking;
-      clock.hidden = !thinking;
-      if (thinking && phase) {
-        updateClock = () => { clock.textContent = formatElapsed(performance.timeOrigin + performance.now() - phase.startedAt); };
-        updateClock();
-        timer = window.setInterval(updateClock, 1000);
-      }
-    });
+    article.hidden = !body.textContent;
+    waiting = article;
+    startStatusBar(status, phase?.startedAt);
+  }
+
+  function setStatusStep(step?: number): void {
+    if (!barStep) return;
+    if (step && step > 0) {
+      barStep.hidden = false;
+      barStep.textContent = `Step ${step}`;
+    } else {
+      barStep.hidden = true;
+    }
+  }
+
+  function setStatusResult(state: 'completed' | 'partial' | 'stopped' | 'error', text: string, elapsedMs?: number): void {
+    stopWaiting();
+    const totalMs = elapsedMs ?? (runStartedAt ? Math.max(0, (performance.timeOrigin + performance.now()) - runStartedAt) : 0);
+    runStartedAt = 0;
+    if (!bar || !barLabel || !barTimer) return;
+    bar.hidden = false;
+    bar.dataset.state = state;
+    barLabel.textContent = text;
+    if (barStep) barStep.hidden = true;
+    barTimer.textContent = formatElapsed(totalMs);
+  }
+
+  function clearStatusBar(): void {
+    stopWaiting();
+    runStartedAt = 0;
+    if (bar) {
+      bar.hidden = true;
+      bar.dataset.state = 'idle';
+    }
+    if (barStep) barStep.hidden = true;
   }
 
   function reveal(body: HTMLElement): void {
     const article = body.closest<HTMLElement>('.message')!;
-    if (waiting === article) stopWaiting();
     article.hidden = false;
   }
 
@@ -164,6 +203,7 @@ export function setupChatUx(desktop: Pick<ChatService, 'copyChatText' | 'showCon
     } catch { /* A focus or navigation change can invalidate the menu. */ }
   });
 
-  return { mutate, showWaiting, reveal, stopWaiting, createActions, setSource, setLiveSource, updateActions, restoreScroll,
+  return { mutate, startStatusBar, showWaiting, reveal, stopWaiting, setStatusStep, setStatusResult, clearStatusBar,
+    createActions, setSource, setLiveSource, updateActions, restoreScroll,
     copyMarkdown: (body: HTMLElement) => copy(sources.get(body) || body.textContent || '') };
 }

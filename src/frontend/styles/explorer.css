@@ -124,6 +124,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  user-select: text;
+}
+.tree-row--copied {
+  background: var(--selected-bg) !important;
+  transition: background .15s ease;
 }
 
 .tree-chevron,

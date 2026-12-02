@@ -1,7 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { ChatError, isRecord } from '../../../../shared/utils/errors.cjs';
 import type { AiModel, ModelSpec, ProviderConfig, ProviderId } from '../../../../shared/types/provider.cjs';
-import type { AgentProvider, LlmProvider, LlmRequest, LlmToolCall } from '../../contract/llm-provider.cjs';
+import type { AgentProvider, LlmProvider, LlmRequest, LlmToolCall, LlmUsageSnapshot } from '../../contract/llm-provider.cjs';
 import {
   isBuiltinProviderId,
   isValidModelId,
@@ -25,7 +25,12 @@ import {
 } from '../../contract/provider-errors.cjs';
 
 import { readEvents } from './sse-reader.cjs';
-import { collectToolCalls, completeToolArguments, readChoice } from './stream-chunks.cjs';
+import { collectToolCalls, completeToolArguments, readStreamFrame } from './stream-chunks.cjs';
+
+function supportsStreamUsage(provider: ProviderConfig): boolean {
+  const family = provider.presetId ?? provider.id;
+  return family === 'openai' || family === 'openrouter' || family === 'gemini';
+}
 
 export class OpenAiProvider implements LlmProvider<AiModel>, AgentProvider<AiModel> {
   constructor(
@@ -40,7 +45,7 @@ export class OpenAiProvider implements LlmProvider<AiModel>, AgentProvider<AiMod
     yield* this.streamTools({ ...request, tools: [], requireComplete: true });
   }
 
-  async *streamTools({ model, messages, apiKey, signal, tools, requireComplete, onProgress }: Parameters<AgentProvider<AiModel>['streamTools']>[0]): AsyncGenerator<string, LlmToolCall[]> {
+  async *streamTools({ model, messages, apiKey, signal, tools, requireComplete, onProgress, onUsage }: Parameters<AgentProvider<AiModel>['streamTools']>[0]): AsyncGenerator<string, LlmToolCall[]> {
     if (!isValidModelId(model)) throw new ChatError('Select a supported AI model.');
     const spec = this.lookupSpec?.(model) ?? modelSpec(model);
     const provider = this.lookupProvider?.(spec.provider)
@@ -71,6 +76,7 @@ export class OpenAiProvider implements LlmProvider<AiModel>, AgentProvider<AiMod
           stream: true,
           ...spec.extraBody,
           [outputTokenParameter(spec, provider)]: outputTokens(spec, Boolean(tools.length)),
+          ...(supportsStreamUsage(provider) ? { stream_options: { include_usage: true } } : {}),
           ...(tools.length ? { tools, tool_choice: 'auto' } : {}),
         }),
         redirect: 'error',
@@ -85,6 +91,7 @@ export class OpenAiProvider implements LlmProvider<AiModel>, AgentProvider<AiMod
         } catch (error) {
           requestSignal.throwIfAborted();
           if (attempt >= maxTransientRetries) throw error;
+          onProgress?.({ argumentChars: 0, retry: true });
           await delay(retryDelay(null, attempt, undefined, transientBaseMs, rateLimitBaseMs), undefined, { signal: requestSignal });
           continue;
         }
@@ -99,12 +106,17 @@ export class OpenAiProvider implements LlmProvider<AiModel>, AgentProvider<AiMod
         const wait = retryDelay(response.headers, attempt, response.status, transientBaseMs, rateLimitBaseMs);
         if (attempt >= maxAttempt || !retryableStatuses.has(response.status) ||
             failure.code === 'provider_quota' || wait > maxRetryWaitMs) throw failure;
-        if (response.status === 429 && onProgress) {
-          const seconds = Math.max(1, Math.ceil(wait / 1000));
-          onProgress({
-            argumentChars: 0,
-            statusText: `${providerName} rate limit — retrying in ${seconds}s (attempt ${attempt + 1}/${maxAttempt})...`,
-          });
+        if (onProgress) {
+          if (response.status === 429) {
+            const seconds = Math.max(1, Math.ceil(wait / 1000));
+            onProgress({
+              argumentChars: 0,
+              retry: true,
+              statusText: `${providerName} rate limit — retrying in ${seconds}s (attempt ${attempt + 1}/${maxAttempt})...`,
+            });
+          } else {
+            onProgress({ argumentChars: 0, retry: true });
+          }
         }
         await delay(wait, undefined, { signal: requestSignal });
       }
@@ -117,11 +129,13 @@ export class OpenAiProvider implements LlmProvider<AiModel>, AgentProvider<AiMod
       let finish: unknown;
       let lastProgressAt = 0;
       let receivedDone = false;
+      let lastUsage: LlmUsageSnapshot | undefined;
       const calls = new Map<number, LlmToolCall>();
       for await (const event of readEvents(response.body, providerName)) {
         requestSignal.throwIfAborted();
         if (event === '[DONE]') { receivedDone = true; break; }
-        const choice = readChoice(event, providerName);
+        const { choice, usage } = readStreamFrame(event, providerName);
+        if (usage) lastUsage = usage;
         if (!choice) continue;
         if (choice.finish_reason != null) finish = choice.finish_reason;
         const data = isRecord(choice.delta) ? choice.delta : {};
@@ -152,6 +166,7 @@ export class OpenAiProvider implements LlmProvider<AiModel>, AgentProvider<AiMod
         }
       }
       requestSignal.throwIfAborted();
+      if (lastUsage) onUsage?.(lastUsage);
       if ((tools.length || requireComplete) && finish === 'length') {
         throw new ChatError(`${providerName} reached its response length limit.`, 'provider_output_limit');
       }

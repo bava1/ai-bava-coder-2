@@ -183,3 +183,30 @@
 @media (max-width: 900px) {
   .agent-usage dl { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
 }
+
+.metrics-heading-right { display: flex; align-items: center; gap: 6px; }
+.metrics-profile-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--panel);
+  border: none !important;
+}
+.metrics-actions { display: flex; gap: 4px; }
+.metrics-btn { min-height: 22px; padding: 2px 7px; font-size: 10.5px; line-height: 1.3; }
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 10px;
+  margin: 0;
+}
+.metrics-grid div { display: grid; gap: 1px; min-width: 0; }
+.metrics-grid dt { font-size: 10.5px; color: var(--muted); }
+.metrics-grid dd { margin: 0; font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.metrics-wide { grid-column: 1 / -1; }
+.metrics-details { margin-top: 2px; }
+.metrics-details summary { font-size: 11px; color: var(--muted); cursor: pointer; }
+.metrics-details-body { display: grid; gap: 8px; margin-top: 8px; }
+.usage-meters { display: grid; gap: 6px; margin: 0; }

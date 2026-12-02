@@ -2,7 +2,16 @@ import type { ChatService } from '../../core/adapter.mjs';
 import type { FeatureModule } from '../../core/module-contract.mjs';
 import type { StateHub } from '../../core/state-hub.mjs';
 import type { AgentUsage } from '../../../shared/types/agent/index.cjs';
+import type { ChatMetrics } from '../../../shared/utils/metrics.cjs';
 import { setIcon } from '../../ui/ui-controls.mjs';
+import {
+  buildMetricsReport,
+  formatCostUsd,
+  formatDurationMs,
+  formatTokenCount,
+  mergeChatMetrics,
+  type MetricsReportAttempt,
+} from './activity-metrics.mjs';
 
 export interface AgentActivityApi {
   add: (title: string, description: string, at?: number) => void;
@@ -40,12 +49,15 @@ export function createActivityModule(
     slot: 'right-panel',
     mount({ container, adapter, hub }: { container: HTMLElement; adapter: { chat: ChatService }; hub: StateHub }) {
       const el = <T extends HTMLElement = HTMLElement>(id: string) => container.querySelector<T>('#' + id)!;
-      const agentState = el('agent-state');
-      const stateCard = agentState.closest<HTMLElement>('.agent-state');
+      const agentState = container.querySelector<HTMLElement>('#agent-state');
+      const stateCard = agentState?.closest<HTMLElement>('.agent-state') ?? null;
       const eventCount = container.querySelector<HTMLElement>('#activity-event-count');
       const emptyState = container.querySelector<HTMLElement>('#activity-empty');
       const usageSection = el('agent-usage');
       const usageProfile = el('usage-profile');
+      const runUsageMeters = container.querySelector<HTMLElement>('#run-usage-meters');
+      const exportTxtButton = container.querySelector<HTMLButtonElement>('#export-metrics-txt');
+      const exportJsonButton = container.querySelector<HTMLButtonElement>('#export-metrics-json');
       const events = el('events');
       const scroller = container.querySelector<HTMLElement>('.activity-content')!;
       const copyButton = el<HTMLButtonElement>('copy-activity');
@@ -55,8 +67,38 @@ export function createActivityModule(
       const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
       const byChat = new Map<string, { entries: HTMLElement[]; usage?: AgentUsage; state?: string; scroll?: number }>();
       let latestUsage: AgentUsage | undefined;
+      let latestMetrics: ChatMetrics | undefined;
       let copyTimer: number | undefined;
       let copyRequest = 0;
+
+      function syncMetricsVisibility(): void {
+        const hasRun = Boolean(latestUsage);
+        const hasChat = Boolean(latestMetrics && (latestMetrics.requests > 0 || latestMetrics.activeMs > 0));
+        usageSection.hidden = !hasRun && !hasChat;
+        usageProfile.hidden = !hasRun;
+        if (runUsageMeters) runUsageMeters.hidden = !hasRun;
+      }
+
+      function renderChatMetrics(metrics?: ChatMetrics, lastRunMs?: number): void {
+        latestMetrics = metrics;
+        syncMetricsVisibility();
+        if (!metrics || (metrics.requests === 0 && metrics.activeMs === 0)) return;
+        el('metrics-active-time').textContent = formatDurationMs(metrics.activeMs);
+        el('metrics-last-run-time').textContent = formatDurationMs(lastRunMs ?? metrics.activeMs);
+        el('metrics-requests').textContent = String(metrics.requests);
+        el('metrics-cost').textContent = formatCostUsd(metrics);
+        el('metrics-input-tokens').textContent = formatTokenCount(metrics.inputTokens, metrics.hasTokenUsage);
+        el('metrics-output-tokens').textContent = formatTokenCount(metrics.outputTokens, metrics.hasTokenUsage);
+        el('metrics-total-tokens').textContent = formatTokenCount(metrics.totalTokens, metrics.hasTokenUsage);
+        el('metrics-in-out-tokens').textContent = metrics.hasTokenUsage
+          ? `${formatTokenCount(metrics.inputTokens, true)} / ${formatTokenCount(metrics.outputTokens, true)}`
+          : 'N/A';
+        el('metrics-llm-time').textContent = formatDurationMs(metrics.llmMs);
+        el('metrics-tool-time').textContent = formatDurationMs(metrics.toolMs);
+        el('metrics-cached-tokens').textContent = formatTokenCount(metrics.cachedTokens, metrics.hasTokenUsage);
+        el('metrics-outcomes').textContent = `${metrics.succeeded} / ${metrics.errors} / ${metrics.retries}`;
+        el('metrics-models').textContent = metrics.models.length ? metrics.models.join(', ') : '—';
+      }
 
       function syncFeedMeta(): void {
         const count = events.childElementCount;
@@ -69,7 +111,7 @@ export function createActivityModule(
       }
 
       function applyStatus(text: string): void {
-        agentState.textContent = text;
+        if (agentState) agentState.textContent = text;
         if (stateCard) stateCard.dataset.busy = text !== 'Ready' ? 'true' : 'false';
       }
 
@@ -124,15 +166,16 @@ export function createActivityModule(
         const before = events.getBoundingClientRect().top;
         const reviewing = scroller.scrollTop > 4;
         latestUsage = usage;
-        usageSection.hidden = false;
+        syncMetricsVisibility();
         usageProfile.textContent = profileName(usage.profile);
         const unlimited = usage.profile === 'unlimited';
-        const seconds = Math.round((unlimited ? usage.elapsedMs : Math.min(usage.elapsedMs, usage.timeoutMs)) / 100) / 10;
+        const elapsedMs = unlimited ? usage.elapsedMs : Math.min(usage.elapsedMs, usage.timeoutMs);
+        const elapsedText = formatDurationMs(elapsedMs);
         const read = usage.readBytes > 0 && usage.readBytes < 1024 ? `${usage.readBytes} B` : String(+(usage.readBytes / 1024).toFixed(1));
         for (const { id, value, max, text } of [
           { id: 'steps', value: usage.steps, max: usage.maxSteps, text: unlimited ? `${usage.steps} / ∞` : `${usage.steps} / ${usage.maxSteps}` },
           { id: 'calls', value: usage.calls, max: usage.maxCalls, text: unlimited ? `${usage.calls} / ∞` : `${usage.calls} / ${usage.maxCalls}` },
-          { id: 'time', value: usage.elapsedMs, max: usage.timeoutMs, text: unlimited ? `${seconds} sec` : `${seconds} / ${usage.timeoutMs / 1000} sec` },
+          { id: 'time', value: usage.elapsedMs, max: usage.timeoutMs, text: unlimited ? elapsedText : `${elapsedText} / ${formatDurationMs(usage.timeoutMs)}` },
           { id: 'read', value: usage.readBytes, max: usage.maxReadBytes, text: unlimited ? `${read} KiB` : `${read} / ${usage.maxReadBytes / 1024} KiB` },
         ]) {
           const meter = el<HTMLProgressElement>('usage-' + id + '-meter');
@@ -140,12 +183,18 @@ export function createActivityModule(
           meter.value = max > 0 ? value : 0;
           el('usage-' + id).textContent = text;
         }
+        if (usage.metrics) {
+          const lib = hub.library();
+          const base = lib?.current.metrics;
+          const combined = base && hub.activeRun() === lib.current.id ? mergeChatMetrics(base, usage.metrics) : usage.metrics;
+          renderChatMetrics(combined, usage.metrics.activeMs);
+        }
         if (reviewing) scroller.scrollTop += events.getBoundingClientRect().top - before;
       }
 
       function hideUsage(): void {
         latestUsage = undefined;
-        usageSection.hidden = true;
+        syncMetricsVisibility();
       }
 
       function clearView(): void {
@@ -159,7 +208,7 @@ export function createActivityModule(
         byChat.set(chatId, {
           entries: [...events.children] as HTMLElement[],
           usage: latestUsage,
-          state: agentState.textContent ?? '',
+          state: agentState?.textContent ?? '',
           scroll: scroller.scrollTop,
         });
       }
@@ -170,6 +219,13 @@ export function createActivityModule(
         events.replaceChildren(...(activity?.entries ?? []));
         syncFeedMeta();
         if (activity?.usage) renderUsage(activity.usage);
+        else {
+          const lib = hub.library();
+          if (lib && lib.current.id === chatId) {
+            const lastMs = lib.current.turns.at(-1)?.attempts.at(-1)?.metrics?.activeMs;
+            renderChatMetrics(lib.current.metrics, lastMs);
+          }
+        }
         scroller.scrollTop = activity?.scroll ?? 0;
         applyStatus(isActiveRun ? activity?.state || 'Generating…' : 'Ready');
       }
@@ -211,6 +267,48 @@ export function createActivityModule(
       }
       syncFeedMeta();
 
+      let exportTimer: number | undefined;
+      const copyMetricsReport = async (format: 'text' | 'json', button: HTMLButtonElement | null) => {
+        const lib = hub.library();
+        const metrics = latestMetrics ?? lib?.current.metrics;
+        if (!lib || !metrics) return;
+        const desktop = hub.desktopState();
+        const workspaceName = desktop?.workspace.status === 'ready' ? desktop.workspace.name : 'General Chats';
+        const attempts: MetricsReportAttempt[] = lib.current.turns.flatMap((turn) =>
+          turn.attempts.map((a) => ({ prompt: turn.text, at: turn.at, mode: a.mode, model: a.model, status: a.status, metrics: a.metrics })),
+        );
+        const report = buildMetricsReport({
+          workspaceName,
+          chatTitle: lib.current.title,
+          chatId: lib.current.id,
+          createdAt: lib.current.createdAt,
+          updatedAt: lib.current.updatedAt,
+          version: desktop?.configuration.version ?? '0.3.4',
+          host: desktop?.configuration.host,
+          metrics,
+          attempts,
+        });
+        try {
+          await adapter.chat.copyChatText((format === 'json' ? report.json : report.text).slice(0, 128 * 1024));
+          if (button) {
+            const original = button.dataset.label ?? (button.dataset.label = button.textContent ?? '');
+            window.clearTimeout(exportTimer);
+            button.textContent = '✓ Copied';
+            exportTimer = window.setTimeout(() => { button.textContent = original; }, 1500);
+          }
+        } catch { /* ignore clipboard errors */ }
+      };
+      if (exportTxtButton) exportTxtButton.onclick = () => void copyMetricsReport('text', exportTxtButton);
+      if (exportJsonButton) exportJsonButton.onclick = () => void copyMetricsReport('json', exportJsonButton);
+
+      const stopLibrary = hub.subscribe('library', (lib) => {
+        if (!lib) { renderChatMetrics(undefined); return; }
+        if (hub.activeRun() !== lib.current.id) {
+          const lastMs = lib.current.turns.at(-1)?.attempts.at(-1)?.metrics?.activeMs;
+          renderChatMetrics(lib.current.metrics, lastMs);
+        }
+      });
+
       const stopActivity = hub.onActivity(({ title, detail, chatId, time }) => {
         const lib = hub.library();
         if (!chatId || (lib && lib.current.id === chatId)) add(title, detail, time);
@@ -236,10 +334,14 @@ export function createActivityModule(
       return {
         api,
         dispose() {
+          stopLibrary();
           stopActivity();
           copyButton.onclick = null;
+          if (exportTxtButton) exportTxtButton.onclick = null;
+          if (exportJsonButton) exportJsonButton.onclick = null;
           if (clearButton) clearButton.onclick = null;
           window.clearTimeout(copyTimer);
+          window.clearTimeout(exportTimer);
         },
       };
     },

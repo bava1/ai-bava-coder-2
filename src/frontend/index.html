@@ -79,6 +79,12 @@
         </div>
         <button id="latest-message" class="icon-button jump-latest" type="button" data-icon="down" data-tooltip="Scroll to latest message" aria-label="Scroll to latest message" hidden></button>
       </div>
+      <div id="chat-status-bar" class="chat-status-bar" role="status" aria-live="polite" data-state="idle" hidden>
+        <span class="chat-status-indicator" aria-hidden="true"></span>
+        <span id="chat-status-label" class="chat-status-label">Ready</span>
+        <span id="chat-status-step" class="chat-status-step" hidden></span>
+        <span id="chat-status-timer" class="chat-status-timer">00:00</span>
+      </div>
       <form id="composer" class="composer">
         <div class="composer-box">
           <p id="chat-notice" class="feedback" role="status"></p>
@@ -135,19 +141,45 @@
         </div>
       </div>
       <div class="activity-content">
-        <div class="agent-state" data-busy="false">
-          <span class="status-dot"></span>
-          <span id="agent-state">Ready</span>
-          <span id="activity-event-count" class="activity-count" hidden>0</span>
-        </div>
-        <section id="agent-usage" class="agent-usage" aria-label="Agent resource usage" hidden>
-          <div class="usage-heading"><h3>Resource usage</h3><span id="usage-profile"></span></div>
-          <dl>
-            <div><dt id="usage-steps-label">Steps</dt><dd id="usage-steps"></dd><progress id="usage-steps-meter" aria-labelledby="usage-steps-label"></progress></div>
-            <div><dt id="usage-calls-label">Tool calls</dt><dd id="usage-calls"></dd><progress id="usage-calls-meter" aria-labelledby="usage-calls-label"></progress></div>
-            <div><dt id="usage-time-label">Time</dt><dd id="usage-time"></dd><progress id="usage-time-meter" aria-labelledby="usage-time-label"></progress></div>
-            <div><dt id="usage-read-label">File reading</dt><dd id="usage-read"></dd><progress id="usage-read-meter" aria-labelledby="usage-read-label"></progress></div>
+        <section id="agent-usage" class="agent-usage" aria-label="Metrics and resource usage" hidden>
+          <div class="usage-heading">
+            <h3>Metrics</h3>
+            <div class="metrics-heading-right">
+              <span id="usage-profile" class="metrics-profile-pill" hidden></span>
+              <div class="metrics-actions">
+                <button id="export-metrics-txt" type="button" class="button button-quiet metrics-btn" title="Copy metrics report as text">Report</button>
+                <button id="export-metrics-json" type="button" class="button button-quiet metrics-btn" title="Copy metrics report as JSON">JSON</button>
+              </div>
+            </div>
+          </div>
+          <dl class="metrics-grid">
+            <div><dt>Active time</dt><dd id="metrics-active-time">—</dd></div>
+            <div><dt>Last run</dt><dd id="metrics-last-run-time">—</dd></div>
+            <div><dt>Requests</dt><dd id="metrics-requests">0</dd></div>
+            <div><dt>Cost</dt><dd id="metrics-cost">N/A</dd></div>
+            <div><dt>Total tok</dt><dd id="metrics-total-tokens">N/A</dd></div>
+            <div><dt>In / Out</dt><dd id="metrics-in-out-tokens">N/A</dd></div>
           </dl>
+          <details class="metrics-details">
+            <summary>Details</summary>
+            <div class="metrics-details-body">
+              <dl id="run-usage-meters" class="usage-meters" hidden>
+                <div><dt id="usage-steps-label">Steps</dt><dd id="usage-steps"></dd><progress id="usage-steps-meter" aria-labelledby="usage-steps-label"></progress></div>
+                <div><dt id="usage-calls-label">Tool calls</dt><dd id="usage-calls"></dd><progress id="usage-calls-meter" aria-labelledby="usage-calls-label"></progress></div>
+                <div><dt id="usage-time-label">Run time</dt><dd id="usage-time"></dd><progress id="usage-time-meter" aria-labelledby="usage-time-label"></progress></div>
+                <div><dt id="usage-read-label">File reading</dt><dd id="usage-read"></dd><progress id="usage-read-meter" aria-labelledby="usage-read-label"></progress></div>
+              </dl>
+              <dl class="metrics-grid metrics-details-grid">
+                <div><dt>Input tok</dt><dd id="metrics-input-tokens">N/A</dd></div>
+                <div><dt>Output tok</dt><dd id="metrics-output-tokens">N/A</dd></div>
+                <div><dt>Cached tok</dt><dd id="metrics-cached-tokens">N/A</dd></div>
+                <div><dt>OK / Err / Retry</dt><dd id="metrics-outcomes">0 / 0 / 0</dd></div>
+                <div><dt>LLM time</dt><dd id="metrics-llm-time">—</dd></div>
+                <div><dt>Tools time</dt><dd id="metrics-tool-time">—</dd></div>
+                <div class="metrics-wide"><dt>Models</dt><dd id="metrics-models">—</dd></div>
+              </dl>
+            </div>
+          </details>
         </section>
         <details id="test-run-output" hidden>
           <summary id="test-run-summary">Test output</summary>

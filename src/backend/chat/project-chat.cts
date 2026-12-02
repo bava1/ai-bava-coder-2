@@ -172,6 +172,7 @@ export class ProjectChat {
             env.onAgent(event);
           },
           onCodingOutcome(outcome) { Object.assign(attempt, outcome); },
+          onMetrics(metrics) { attempt.metrics = metrics; },
         });
         attempt.status = result.status;
         if (result.status === 'completed') {

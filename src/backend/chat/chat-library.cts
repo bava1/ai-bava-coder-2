@@ -7,6 +7,7 @@ import {
   type ProjectMemory, type StoredAttachment,
 } from './chat-data.cjs';
 import { ChatError, isRecord } from '../providers/contract/llm-provider.cjs';
+import { cloneMetrics, mergeMetrics, type ChatMetrics } from '../../shared/utils/metrics.cjs';
 import { isAiModel } from '../providers/index.cjs';
 
 export const chatPageSize = 60;
@@ -51,6 +52,17 @@ const isAttachment = (value: unknown): value is AttachmentInfo => isRecord(value
   typeof value.parts === 'number' && Number.isSafeInteger(value.parts) && value.parts > 0 &&
   typeof value.part === 'number' && Number.isSafeInteger(value.part) && value.part >= 0 && value.part < value.parts;
 
+function isMetrics(value: unknown): value is ChatMetrics {
+  return isRecord(value) &&
+    ['activeMs', 'llmMs', 'toolMs', 'requests', 'succeeded', 'errors', 'retries',
+      'inputTokens', 'outputTokens', 'totalTokens', 'cachedTokens', 'costUsd'].every((k) =>
+      typeof value[k] === 'number' && Number.isFinite(value[k]) && (value[k] as number) >= 0) &&
+    typeof value.hasTokenUsage === 'boolean' &&
+    typeof value.hasCost === 'boolean' &&
+    typeof value.freeOnly === 'boolean' &&
+    Array.isArray(value.models) && value.models.every((m: unknown) => typeof m === 'string');
+}
+
 function isAttempt(value: unknown): value is ChatAttempt {
   if (!isRecord(value) || !isId(value.id) || !isId(value.messageId) || typeof value.text !== 'string' || !isAiModel(value.model) ||
       !['running', 'completed', 'partial', 'error', 'stopped', 'interrupted'].includes(String(value.status)) ||
@@ -60,6 +72,7 @@ function isAttempt(value: unknown): value is ChatAttempt {
     value.sources.every((item: unknown) => isRecord(item) && typeof item.text === 'string' && typeof item.title === 'string' &&
       (item.chatId === undefined || isId(item.chatId)) && (item.messageId === undefined || isId(item.messageId))) &&
     (value.updates === undefined || Array.isArray(value.updates) && value.updates.every((item: unknown) => typeof item === 'string')) &&
+    (value.metrics === undefined || isMetrics(value.metrics)) &&
     ['steps', 'calls', 'timeoutMs', 'readBytes', 'resultBytes', 'totalResultBytes', 'contextBytes'].every((key) => {
       const limits = value.limits as Record<string, unknown>;
       return typeof limits[key] === 'number' && Number.isSafeInteger(limits[key]) && limits[key] > 0;
@@ -87,6 +100,7 @@ function isStoredChat(value: unknown): value is StoredChat {
           file.diff.every((line: unknown) => isRecord(line) && ['same', 'added', 'removed'].includes(String(line.kind)) && typeof line.text === 'string')))) &&
       (item.result === undefined || isRecord(item.result) && typeof item.result.status === 'string' &&
         (item.result.exitCode === undefined || Number.isInteger(item.result.exitCode))))) &&
+    (value.metrics === undefined || isMetrics(value.metrics)) &&
     Array.isArray(value.turns) && value.turns.every((turn: unknown) => isRecord(turn) && isId(turn.id) &&
       typeof turn.text === 'string' && typeof turn.at === 'number' && Array.isArray(turn.attachments) &&
       turn.attachments.every(isAttachment) && Array.isArray(turn.attempts) &&
@@ -302,7 +316,7 @@ export class ChatLibraryStore {
     const { draft, attachments, turns, approvals } = chat;
     return {
       workspaceId: project.id, chats: sorted(this.chats).map(header),
-      current: { ...header(chat), draft, attachments, approvals, turns: turns.slice(-chatPageSize).map(visibleTurn) },
+      current: { ...header(chat), draft, attachments, approvals, ...(chat.metrics && { metrics: chat.metrics }), turns: turns.slice(-chatPageSize).map(visibleTurn) },
       memory: project.memory, useHistory: project.useHistory, warning: this.warning,
       memoryNeedsReview: (project.filesChangedAt ?? 0) > (project.memoryReviewedAt ?? 0),
       earlier: Math.max(0, turns.length - chatPageSize),
@@ -356,6 +370,7 @@ export class ChatLibraryStore {
       chat.attachments = [];
       chat.turns = [];
       delete chat.approvals;
+      delete chat.metrics;
       chat.files = [];
       if (!chat.renamed) chat.title = 'New chat';
       chat.updatedAt = Date.now();
@@ -428,6 +443,13 @@ export class ChatLibraryStore {
       const index = saved.attempts.findIndex(({ id }) => id === attempt.id);
       if (index < 0) throw new ChatError('This response attempt is unavailable.');
       saved.attempts[index] = structuredClone(attempt);
+      let total: ChatMetrics | undefined;
+      for (const turn of chat.turns) {
+        for (const item of turn.attempts) {
+          if (item.metrics) total = total ? mergeMetrics(total, item.metrics) : cloneMetrics(item.metrics);
+        }
+      }
+      if (total) chat.metrics = total;
       chat.updatedAt = Date.now();
     });
     return saved;

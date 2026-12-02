@@ -13,6 +13,7 @@ import { codingInstructions } from '../agent/coding/coding-manager.cjs';
 import type { CodingManager, CodingRun } from '../agent/coding/coding-manager.cjs';
 import type { CodingRecord } from '../agent/coding/coding-journal.cjs';
 import { ToolRegistry } from '../agent/core/tool-registry.cjs';
+import { emptyMetrics, type ChatMetrics } from '../../shared/utils/metrics.cjs';
 
 const systemMessage: LlmMessage = {
   role: 'system',
@@ -57,6 +58,7 @@ export class ChatSession {
     role?: AgentRole;
     openTools?: (signal: AbortSignal, onRead: (bytes: number) => void) => Promise<{ registry: ToolRegistry; close(): void }>;
     onCodingOutcome?(outcome: import('../agent/coding/coding-manager.cjs').CodingOutcome): void;
+    onMetrics?(metrics: ChatMetrics): void;
   }): Promise<ChatResult> {
     if (settings.mode !== 'ai') return { status: 'error', message: 'Switch to AI Mode to contact the AI provider.' };
     if (this.active) return { status: 'error', message: 'A response is already being generated.' };
@@ -114,6 +116,8 @@ export class ChatSession {
           role,
           codingInstructions: request.codingWorkspace ? codingInstructions : undefined,
           workspaceAvailable: Boolean(path),
+          isFreeModel: resolvedSpec.free,
+          onMetrics: workspace.onMetrics,
           onDelta, onDraftRejected: workspace.onDraftRejected, onEvent(event) { coding?.observe(event); workspace.onEvent(event); },
           openTools: workspace.openTools ?? (async (signal, onRead) => {
             if (!path) return { registry: new ToolRegistry(), close() {} };
@@ -127,10 +131,47 @@ export class ChatSession {
         });
       } else {
         workspace?.onModelRequest?.();
-        for await (const text of this.provider.stream({ model: resolvedModel, messages, apiKey, signal: controller.signal })) {
-          controller.signal.throwIfAborted();
-          answer += text;
-          onDelta(text);
+        const chatMetrics = emptyMetrics();
+        chatMetrics.freeOnly = resolvedSpec.free === true;
+        chatMetrics.models = [resolvedModel];
+        chatMetrics.requests = 1;
+        const startedAt = performance.now();
+        try {
+          for await (const text of this.provider.stream({
+            model: resolvedModel, messages, apiKey, signal: controller.signal,
+            onUsage(u) {
+              const input = u.inputTokens ?? 0;
+              const output = u.outputTokens ?? 0;
+              const total = u.totalTokens ?? (u.inputTokens !== undefined || u.outputTokens !== undefined ? input + output : 0);
+              if (u.inputTokens !== undefined || u.outputTokens !== undefined || u.totalTokens !== undefined) {
+                chatMetrics.hasTokenUsage = true;
+                chatMetrics.inputTokens += input;
+                chatMetrics.outputTokens += output;
+                chatMetrics.totalTokens += total;
+              }
+              if (u.cachedTokens !== undefined) {
+                chatMetrics.hasTokenUsage = true;
+                chatMetrics.cachedTokens += u.cachedTokens;
+              }
+              if (u.costUsd !== undefined) {
+                chatMetrics.hasCost = true;
+                chatMetrics.costUsd = +(chatMetrics.costUsd + u.costUsd).toFixed(8);
+              }
+            },
+          })) {
+            controller.signal.throwIfAborted();
+            answer += text;
+            onDelta(text);
+          }
+          chatMetrics.succeeded = 1;
+        } catch (streamError) {
+          chatMetrics.errors = 1;
+          throw streamError;
+        } finally {
+          const elapsed = Math.max(0, Math.round(performance.now() - startedAt));
+          chatMetrics.activeMs = elapsed;
+          chatMetrics.llmMs = elapsed;
+          try { workspace?.onMetrics?.(chatMetrics); } catch { /* ignore */ }
         }
       }
       controller.signal.throwIfAborted();

@@ -2,6 +2,7 @@ import type { AiModel, ProviderId } from '../types/provider.cjs';
 import type { AgentEvent, AgentSettings, agentPresets, customRanges, HistorySummary, TestRunResult } from '../types/agent/index.cjs';
 import type { DirectoryPage, FilePage, WorkspaceState } from '../types/workspace.cjs';
 import type { ApprovalSettings, ApprovalStatus } from '../types/approval.cjs';
+import type { HostSystemInfo } from '../utils/metrics.cjs';
 import type { PanelWidths } from '../utils/panel-layout.mjs';
 import type {
   AppConfirmation, ChatAccepted, ChatApproval, ChatIdentity, ChatLibrary, ChatLibraryAction,
@@ -67,6 +68,7 @@ export interface DesktopState extends DesktopPreferences {
     testMemoryMiB: number;
     historySessions: number;
     historyMiB: number;
+    host?: HostSystemInfo;
   };
 }
 

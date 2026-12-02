@@ -1,4 +1,5 @@
 import type { ExecutionLimits } from './settings.cjs';
+import type { ChatMetrics } from '../../utils/metrics.cjs';
 
 /** Agent lifecycle events streamed to the window. */
 export type AgentEventType =
@@ -26,6 +27,7 @@ export interface AgentUsage {
   timeoutMs: number;
   readBytes: number;
   maxReadBytes: number;
+  metrics?: ChatMetrics;
 }
 
 export interface AgentEvent {

@@ -81,9 +81,14 @@ export function setupChatRunner(
     if (mode === 'coding') deps.getReview()?.clear(target.chatId);
     if (restoreFocus) deps.composer.focusInput();
 
+    const startedAt = Date.now();
     let finalTurn: ChatTurnRecord | undefined;
     let failure: string | undefined;
     try {
+      if (deps.isVisible(run)) {
+        chatUx.setStatusStep(undefined);
+        chatUx.startStatusBar(run.mode === 'demo' ? 'Generating…' : 'Thinking…');
+      }
       await deps.composer.flushDrafts();
       if (run.stopping) {
         failure = 'Generation stopped before the request was accepted.';
@@ -109,6 +114,19 @@ export function setupChatRunner(
       }
 
       const final = finalTurn?.attempts.at(-1);
+      if (deps.isVisible(run)) {
+        const status = final?.status === 'completed' || final?.status === 'partial' || final?.status === 'stopped' || final?.status === 'error'
+          ? final.status
+          : failure ? 'error' : 'completed';
+        const statusText = status === 'completed'
+          ? (final?.mode === 'coding' ? 'Task completed' : 'Response completed')
+          : status === 'partial'
+            ? 'Task incomplete'
+            : status === 'stopped'
+              ? 'Stopped'
+              : 'Failed';
+        chatUx.setStatusResult(status, statusText, final?.metrics?.activeMs ?? (Date.now() - startedAt));
+      }
       if (final && final.mode !== 'demo') {
         const title = final.mode === 'coding'
           ? (final.status === 'completed' ? 'Task completed' : final.noticeCode === 'task_blocked' ? 'Task blocked' : final.status === 'stopped' ? 'Task stopped' : 'Task incomplete')
@@ -217,6 +235,7 @@ export function setupChatRunner(
     const visible = deps.isVisible(event);
     const activity = deps.getActivity();
     if (usage && visible) activity?.renderUsage(usage);
+    if (visible && step) chatUx.setStatusStep(step);
     if (!visible) activity?.setBackgroundState(chatId, step ? state + ' · step ' + step : state, usage);
     if (type === 'agent_usage' || type === 'agent_completed' || type === 'agent_cancelled' || type === 'agent_failed') return;
     const brief = detail ? detail.split('\n')[0]!.trim().slice(0, 80) : '';

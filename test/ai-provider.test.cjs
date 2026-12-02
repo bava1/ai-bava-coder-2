@@ -611,3 +611,34 @@ test('cleanModelLabel strips provider and capability suffixes for chat pill and 
   assert.equal(cleanModelLabel('Gemini 3.8 Flash (Google Gemini · Tools · Vision)', 'Google Gemini'), 'Gemini 3.8 Flash');
   assert.equal(cleanModelLabel('Nemotron 3.5 Lightning 30B (NVIDIA)', 'NVIDIA'), 'Nemotron 3.5 Lightning 30B');
 });
+
+test('OpenAiProvider extracts token usage, cached tokens and cost from usage-only SSE frame and sends include_usage', async () => {
+  let seenBody;
+  const usages = [];
+  const provider = new OpenAiProvider(async (_url, init) => {
+    seenBody = JSON.parse(String(init.body));
+    return new Response(
+      'data: ' + JSON.stringify({ choices: [{ delta: { content: 'Done' }, finish_reason: 'stop' }] }) + '\n\n' +
+      'data: ' + JSON.stringify({
+        choices: [],
+        usage: { prompt_tokens: 120, completion_tokens: 30, total_tokens: 150, prompt_tokens_details: { cached_tokens: 40 }, cost: 0.00045 },
+      }) + '\n\n' +
+      'data: [DONE]\n\n',
+      { headers },
+    );
+  });
+  const chunks = [];
+  for await (const delta of provider.streamTools({
+    model: baiduFree,
+    messages: [{ role: 'user', content: 'Hi' }],
+    apiKey: 'or-test-key',
+    signal: new AbortController().signal,
+    tools: [],
+    onUsage: (u) => usages.push(u),
+  })) {
+    chunks.push(delta);
+  }
+  assert.equal(chunks.join(''), 'Done');
+  assert.deepEqual(seenBody.stream_options, { include_usage: true });
+  assert.deepEqual(usages, [{ inputTokens: 120, outputTokens: 30, totalTokens: 150, cachedTokens: 40, costUsd: 0.00045 }]);
+});

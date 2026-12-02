@@ -1,5 +1,8 @@
 import type { AiModel } from './provider.cjs';
 import type { ExecutionLimits } from './agent/index.cjs';
+import type { ChatMetrics } from '../utils/metrics.cjs';
+
+export type { ChatMetrics };
 
 export type ChatMode = 'demo' | 'chat' | 'inspect' | 'coding';
 export type ChatFormat = 'markdown' | 'text' | 'json';
@@ -27,6 +30,7 @@ export interface ChatAttempt {
   toolsStarted?: boolean;
   sources: ContextSource[];
   context: ConversationMessage[];
+  metrics?: ChatMetrics;
 }
 
 export interface ChatTurnRecord {
@@ -55,6 +59,7 @@ export interface ChatDocument extends ChatHeader {
   attachments: AttachmentInfo[];
   turns: ChatTurnRecord[];
   approvals?: ChatApproval[];
+  metrics?: ChatMetrics;
 }
 
 export type ChatApproval = {

@@ -449,3 +449,29 @@ test('clears rejected or unconfirmed coding drafts from attempt.text and tags up
   assert.match(attempt.summary, /Verified failure summary/);
   assert.deepEqual(attempt.updates, ['[Unconfirmed draft rejected] Unverified premature completion claim.']);
 });
+
+test('accumulates chat metrics across turns and persists them across restart', async (t) => {
+  const { path, store } = await fixture(t, 'chat');
+  const provider = {
+    async *stream(req) {
+      req.onUsage?.({ inputTokens: 100, outputTokens: 25, totalTokens: 125, cachedTokens: 10, costUsd: 0.001 });
+      yield 'Reply text';
+    },
+  };
+  const runner = new ProjectChat(store, new ChatSession(provider, async () => 'fixture'));
+  const first = await send(runner, store, 'First prompt', env({ model: nvidiaModels[1] }));
+  assert.equal(first.turn.attempts[0].metrics.totalTokens, 125);
+  assert.equal(first.turn.attempts[0].metrics.requests, 1);
+  await send(runner, store, 'Second prompt', env({ model: nvidiaModels[1] }));
+
+  const reopened = new ChatLibraryStore(path, codec);
+  await reopened.open('D:\\Project', 'root-a', 'chat');
+  const metrics = reopened.view().current.metrics;
+  assert.equal(metrics.requests, 2);
+  assert.equal(metrics.succeeded, 2);
+  assert.equal(metrics.inputTokens, 200);
+  assert.equal(metrics.outputTokens, 50);
+  assert.equal(metrics.totalTokens, 250);
+  assert.equal(metrics.cachedTokens, 20);
+  assert.equal(metrics.costUsd, 0.002);
+});

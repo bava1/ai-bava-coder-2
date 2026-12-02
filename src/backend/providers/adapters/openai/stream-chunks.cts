@@ -1,9 +1,28 @@
 import { ChatError, isRecord } from '../../../../shared/utils/errors.cjs';
-import type { LlmToolCall } from '../../contract/llm-provider.cjs';
+import type { LlmToolCall, LlmUsageSnapshot } from '../../contract/llm-provider.cjs';
 import { invalidToolCall } from '../../contract/provider-errors.cjs';
 
-/** Parsing of OpenAI-compatible streaming chunks: choices and incremental tool calls. */
-export function readChoice(event: string, providerName: string): Record<string, unknown> | undefined {
+function parseUsage(raw: unknown): LlmUsageSnapshot | undefined {
+  if (!isRecord(raw)) return undefined;
+  const inputTokens = typeof raw.prompt_tokens === 'number' && Number.isFinite(raw.prompt_tokens) ? raw.prompt_tokens
+    : typeof raw.input_tokens === 'number' && Number.isFinite(raw.input_tokens) ? raw.input_tokens : undefined;
+  const outputTokens = typeof raw.completion_tokens === 'number' && Number.isFinite(raw.completion_tokens) ? raw.completion_tokens
+    : typeof raw.output_tokens === 'number' && Number.isFinite(raw.output_tokens) ? raw.output_tokens : undefined;
+  const totalTokens = typeof raw.total_tokens === 'number' && Number.isFinite(raw.total_tokens) ? raw.total_tokens
+    : inputTokens !== undefined && outputTokens !== undefined ? inputTokens + outputTokens : undefined;
+  const details = isRecord(raw.prompt_tokens_details) ? raw.prompt_tokens_details : undefined;
+  const cachedTokens = details && typeof details.cached_tokens === 'number' && Number.isFinite(details.cached_tokens)
+    ? details.cached_tokens
+    : typeof raw.cached_tokens === 'number' && Number.isFinite(raw.cached_tokens) ? raw.cached_tokens : undefined;
+  const costUsd = typeof raw.cost === 'number' && Number.isFinite(raw.cost) ? raw.cost : undefined;
+  if (inputTokens === undefined && outputTokens === undefined && totalTokens === undefined && cachedTokens === undefined && costUsd === undefined) {
+    return undefined;
+  }
+  return { inputTokens, outputTokens, totalTokens, cachedTokens, costUsd };
+}
+
+/** Parsing of OpenAI-compatible streaming chunks: choices, usage and incremental tool calls. */
+export function readStreamFrame(event: string, providerName: string): { choice?: Record<string, unknown>; usage?: LlmUsageSnapshot } {
   let chunk: unknown;
   try {
     chunk = JSON.parse(event);
@@ -13,12 +32,17 @@ export function readChoice(event: string, providerName: string): Record<string, 
   if (!isRecord(chunk)) throw new ChatError(`${providerName} sent an unexpected streaming response.`);
   if (chunk.error != null) throw new ChatError(`${providerName} reported an error during streaming. Try again.`);
   if (!Array.isArray(chunk.choices)) throw new ChatError(`${providerName} sent an unexpected streaming response.`);
-  if (chunk.choices.length === 0) return undefined; // A usage-only event.
+  const usage = parseUsage(chunk.usage);
+  if (chunk.choices.length === 0) return { usage }; // A usage-only event.
   const choice: unknown = chunk.choices[0];
   if (!isRecord(choice) || (!isRecord(choice.delta) && !(choice.delta == null && typeof choice.finish_reason === 'string'))) {
     throw new ChatError(`${providerName} sent an unexpected streaming response.`);
   }
-  return choice;
+  return { choice, usage };
+}
+
+export function readChoice(event: string, providerName: string): Record<string, unknown> | undefined {
+  return readStreamFrame(event, providerName).choice;
 }
 
 export function completeToolArguments(call: LlmToolCall): boolean {

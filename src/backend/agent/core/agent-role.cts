@@ -248,7 +248,16 @@ export function createCodingRole(prompt: string, codingInstructions: string): Ag
         failedMutation = !succeeded;
         if (succeeded && data?.status === 'applied') {
           applied = true;
+          const docOnly = Array.isArray(data.files) && data.files.length > 0 &&
+            data.files.every((p: unknown) => typeof p === 'string' && /\.(?:md|mdx|txt)$/i.test(p));
+          const hadVerifiedTests = tests === 'passed' && testsRevision === revision;
           revision++;
+          if (docOnly) {
+            if (hadVerifiedTests) testsRevision = revision;
+            for (const entry of checks.values()) {
+              if (entry.passed && entry.revision === revision - 1) entry.revision = revision;
+            }
+          }
           if (name === 'delete_file') {
             for (const entry of checks.values()) {
               if (entry.passed && entry.stopped) entry.revision = revision;

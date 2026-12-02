@@ -3,7 +3,10 @@ import type { FeatureModule } from '../../core/module-contract.mjs';
 import type { WorkspaceState } from '../../../shared/contracts/desktop-api.cjs';
 import { createChevronIcon, createFileIcon, createFolderIcon, isMutedEntry } from '../../ui/file-icons.mjs';
 
-export function setupProjectExplorer(service: ExplorerService): {
+export function setupProjectExplorer(
+  service: ExplorerService,
+  copyText?: (text: string) => Promise<void>,
+): {
   update: (state: WorkspaceState) => void;
   dispose: () => void;
 } {
@@ -20,6 +23,7 @@ export function setupProjectExplorer(service: ExplorerService): {
   let root: string | null = null;
   let revision = 0;
   let selected: { path: string; start: number } | undefined;
+  let activeRow: HTMLElement | null = null;
 
   async function showFile(path: string, start = 1, update = false): Promise<void> {
     const request = { path, start };
@@ -179,6 +183,36 @@ export function setupProjectExplorer(service: ExplorerService): {
       }
     };
   }
+  const onTreeActivate = (event: Event) => {
+    const row = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('.tree-row') : null;
+    if (row) activeRow = row;
+  };
+  const onTreeKeyDown = (event: KeyboardEvent) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'c') return;
+    const selection = window.getSelection()?.toString();
+    if (selection) {
+      if (copyText) {
+        event.preventDefault();
+        void copyText(selection);
+      }
+      return;
+    }
+    const focused = document.activeElement instanceof HTMLElement ? document.activeElement.closest<HTMLElement>('.tree-row') : null;
+    const row = (focused && tree.contains(focused) ? focused : null) ?? (activeRow?.isConnected ? activeRow : null);
+    const path = row?.dataset.path ?? row?.parentElement?.dataset.path ?? selected?.path;
+    if (!path || !copyText) return;
+    event.preventDefault();
+    const value = event.shiftKey ? path : (path.split('/').at(-1) ?? path);
+    void copyText(value).then(() => {
+      if (!row?.isConnected) return;
+      row.classList.add('tree-row--copied');
+      window.setTimeout(() => row.classList.remove('tree-row--copied'), 350);
+    }, () => undefined);
+  };
+  tree.addEventListener('click', onTreeActivate);
+  tree.addEventListener('focusin', onTreeActivate);
+  tree.addEventListener('contextmenu', onTreeActivate);
+  tree.addEventListener('keydown', onTreeKeyDown);
   const stopFilesListener = service.onFilesChanged(({ workspace, paths }) => {
     if (workspace === root) refreshTree(paths);
   });
@@ -198,6 +232,10 @@ export function setupProjectExplorer(service: ExplorerService): {
     },
     dispose() {
       stopFilesListener();
+      tree.removeEventListener('click', onTreeActivate);
+      tree.removeEventListener('focusin', onTreeActivate);
+      tree.removeEventListener('contextmenu', onTreeActivate);
+      tree.removeEventListener('keydown', onTreeKeyDown);
       closePreview?.removeEventListener('click', onClosePreview);
       refresh.onclick = null;
       if (collapse) collapse.onclick = null;
@@ -211,7 +249,7 @@ export function createExplorerModule(): FeatureModule {
     id: 'explorer',
     slot: 'left-panel',
     mount({ adapter, hub }) {
-      const explorer = setupProjectExplorer(adapter.explorer);
+      const explorer = setupProjectExplorer(adapter.explorer, adapter.chat.copyChatText);
       const stopDesktop = hub.subscribe('desktop', (state) => explorer.update(state.workspace), true);
       return {
         dispose() {

@@ -1,5 +1,6 @@
 import { ChatError, isRecord } from '../../providers/contract/llm-provider.cjs';
-import type { AgentMessage, AgentProvider, LlmMessage, LlmToolCall } from '../../providers/contract/llm-provider.cjs';
+import type { AgentMessage, AgentProvider, LlmMessage, LlmToolCall, LlmUsageSnapshot } from '../../providers/contract/llm-provider.cjs';
+import { cloneMetrics, emptyMetrics, type ChatMetrics } from '../../../shared/utils/metrics.cjs';
 import type { ToolRegistry } from './tool-registry.cjs';
 import type { ToolResult } from './tool-registry.cjs';
 import { workspaceLimits, workspaceText } from '../execution/workspace-tools.cjs';
@@ -205,11 +206,13 @@ interface AgentTask<Model extends string> {
   role?: AgentRole;
   codingInstructions?: string;
   workspaceAvailable?: boolean;
+  isFreeModel?: boolean;
   limits?: ExecutionLimits;
   openTools(signal: AbortSignal, onRead: (bytes: number) => void): Promise<{ registry: ToolRegistry; close(): void }>;
   onDelta(text: string): void;
   onDraftRejected?(text: string): void;
   onEvent(event: AgentEvent): void;
+  onMetrics?(metrics: ChatMetrics): void;
 }
 
 function contextBytes(value: unknown): number {
@@ -253,6 +256,28 @@ export class AgentCore<Model extends string> {
     let callsUsed = 0;
     let readBytes = 0;
     let currentState: AgentEvent['state'] = 'Thinking';
+    const metrics = emptyMetrics();
+    metrics.freeOnly = task.isFreeModel === true;
+    metrics.models = [task.model];
+    const recordUsage = (snapshot: LlmUsageSnapshot) => {
+      const input = snapshot.inputTokens ?? 0;
+      const output = snapshot.outputTokens ?? 0;
+      const total = snapshot.totalTokens ?? (snapshot.inputTokens !== undefined || snapshot.outputTokens !== undefined ? input + output : 0);
+      if (snapshot.inputTokens !== undefined || snapshot.outputTokens !== undefined || snapshot.totalTokens !== undefined) {
+        metrics.hasTokenUsage = true;
+        metrics.inputTokens += input;
+        metrics.outputTokens += output;
+        metrics.totalTokens += total;
+      }
+      if (snapshot.cachedTokens !== undefined) {
+        metrics.hasTokenUsage = true;
+        metrics.cachedTokens += snapshot.cachedTokens;
+      }
+      if (snapshot.costUsd !== undefined) {
+        metrics.hasCost = true;
+        metrics.costUsd = +(metrics.costUsd + snapshot.costUsd).toFixed(8);
+      }
+    };
     const event = (
       type: AgentEventType, state: AgentEvent['state'], detail: string, step?: number, tool?: string, operation?: AgentEvent['operation'],
     ): void => {
@@ -261,11 +286,13 @@ export class AgentCore<Model extends string> {
       try { safeDetail = workspaceText(Buffer.from(detail)).slice(0, 1300); }
       catch { safeDetail = 'Details withheld because they may contain sensitive data.'; }
       const unlimited = limits.profile === 'unlimited';
+      const activeMs = Math.floor(activeElapsedMs());
       task.onEvent({ id: task.id, time: Date.now(), type, state, detail: safeDetail, step, tool, ...(operation && { operation }),
         usage: { profile: limits.profile, steps: stepsUsed, maxSteps: !unlimited && Number.isFinite(limits.steps) ? limits.steps : 0,
           calls: callsUsed, maxCalls: !unlimited && Number.isFinite(limits.calls) ? limits.calls : 0,
-          elapsedMs: Math.floor(activeElapsedMs()), timeoutMs: !unlimited && Number.isFinite(limits.timeoutMs) ? limits.timeoutMs : 0,
-          readBytes, maxReadBytes: !unlimited && Number.isFinite(limits.readBytes) ? limits.readBytes : 0 } });
+          elapsedMs: activeMs, timeoutMs: !unlimited && Number.isFinite(limits.timeoutMs) ? limits.timeoutMs : 0,
+          readBytes, maxReadBytes: !unlimited && Number.isFinite(limits.readBytes) ? limits.readBytes : 0,
+          metrics: { ...cloneMetrics(metrics), activeMs } } });
     };
     let tools: Awaited<ReturnType<AgentTask<Model>['openTools']>> | undefined;
     let resultsBytes = 0;
@@ -370,8 +397,11 @@ export class AgentCore<Model extends string> {
                 contextBytes({ messages: finalMessages, tools: [] }) > limits.contextBytes) throw contextLimit;
             stepsUsed++;
             event('llm_request_started', 'Thinking', 'Summarizing collected evidence. ' + reason.message, step);
+            metrics.requests++;
+            const finalLlmStart = performance.now();
             const final = this.provider.streamTools({
               apiKey: task.apiKey, model: task.model, messages: finalMessages, signal, tools: [], requireComplete: true,
+              onUsage: recordUsage,
             });
             try {
               let item = await final.next();
@@ -381,7 +411,12 @@ export class AgentCore<Model extends string> {
                 item = await final.next();
               }
               if (item.value.length) summary = '';
+              metrics.succeeded++;
+            } catch (finalErr) {
+              metrics.errors++;
+              throw finalErr;
             } finally {
+              metrics.llmMs += Math.round(performance.now() - finalLlmStart);
               await final.return([]);
             }
           } catch {
@@ -404,13 +439,18 @@ export class AgentCore<Model extends string> {
             streamedAnswer = true;
           }
         };
+        metrics.requests++;
+        const llmStart = performance.now();
         const stream = this.provider.streamTools({
           apiKey: task.apiKey, model: task.model, messages: requestMessages, signal, tools: definitions, requireComplete: role.requireComplete,
-          onProgress: ({ toolName, argumentChars, statusText }) => {
+          onUsage: recordUsage,
+          onProgress: ({ toolName, argumentChars, statusText, retry }) => {
+            if (retry) metrics.retries++;
             if (statusText) {
               event('llm_request_started', 'Thinking', statusText, step);
               return;
             }
+            if (!argumentChars) return;
             const kb = (argumentChars / 1024).toFixed(1);
             event('agent_responding', 'Responding',
               toolName ? `Generating ${toolName} (${kb} KB)...` : `Generating tool call (${kb} KB)...`, step, toolName);
@@ -428,8 +468,10 @@ export class AgentCore<Model extends string> {
             item = await stream.next();
           }
           calls = item.value;
+          metrics.succeeded++;
           retryInstruction = '';
         } catch (error) {
+          metrics.errors++;
           const malformed = error instanceof ChatError && ['provider_tool_call', 'provider_output_limit'].includes(error.code ?? '');
           const interrupted = error instanceof ChatError && error.code === 'provider_stream_interrupted';
           if (!signal.aborted && (malformed || interrupted) && (role.retryMalformedStream || !text) && streamRecoveries < 4 && step < limits.steps) {
@@ -441,6 +483,7 @@ export class AgentCore<Model extends string> {
           }
           throw error;
         } finally {
+          metrics.llmMs += Math.round(performance.now() - llmStart);
           await stream.return([]);
         }
         signal.throwIfAborted();
@@ -546,6 +589,7 @@ export class AgentCore<Model extends string> {
           if (rejected) {
             result = { ...rejected, error: rejected.error + ' The same call was already rejected. Correct the parameters before retrying.' };
           } else {
+            const toolStart = performance.now();
             try {
               result = await tools.registry.execute(name, args, signal, (detail) => {
                 if (detail.startsWith('Waiting for')) pauseTimeout();
@@ -553,6 +597,7 @@ export class AgentCore<Model extends string> {
                 event('tool_status', 'ToolRunning', detail, step, label);
               }, call.id);
             } finally {
+              metrics.toolMs += Math.round(performance.now() - toolStart);
               resumeTimeout();
             }
           }
@@ -701,6 +746,7 @@ export class AgentCore<Model extends string> {
       if (timeoutTimer) clearTimeout(timeoutTimer);
       clearInterval(pulse);
       tools?.close();
+      try { task.onMetrics?.({ ...cloneMetrics(metrics), activeMs: Math.floor(activeElapsedMs()) }); } catch { /* ignore */ }
     }
   }
 }
