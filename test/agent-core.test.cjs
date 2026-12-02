@@ -373,7 +373,7 @@ test('stops repeated empty-tool coding loops and detects non-initial write verbs
     signal: AbortSignal.timeout(5000), codingInstructions: 'Coding fixture',
     openTools: async () => ({ registry, close() {} }), onDelta() {}, onEvent() {},
   }), { code: 'task_incomplete', message: 'Agent stopped: repeated tool calls made no progress.' });
-  assert.equal(requests, 3);
+  assert.equal(requests, 5);
 });
 
 test('AgentCore executes a custom non-coding AgentRole without coding markers or test requirements', async () => {

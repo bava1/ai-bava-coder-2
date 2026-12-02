@@ -51,7 +51,7 @@ export function createCodingRole(prompt: string, codingInstructions: string): Ag
     requireComplete: true,
     retryMalformedStream: true,
     reserveTimeForSummary: true,
-    maxStalledRounds: 4,
+    maxStalledRounds: 10,
     requireEvidenceForStall: false,
     systemPrompt(workspaceAvailable) {
       return baseInstruction + codingInstructions +
@@ -164,7 +164,7 @@ export function createCodingRole(prompt: string, codingInstructions: string): Ag
         verificationRequired ||= tests === 'failed';
         if (testing) {
           if (data?.repeatedFailure === true) {
-            if (++repeatedFailures >= 2) {
+            if (++repeatedFailures >= 5) {
               return { finishReason: new ChatError('The same test failure persisted after multiple changes.', 'no_progress') };
             }
           } else {
@@ -219,7 +219,7 @@ export function createCodingRole(prompt: string, codingInstructions: string): Ag
       if (step === maxSteps) {
         return { action: 'fail', error: new ChatError('Agent stopped: step limit reached.', 'step_limit') };
       }
-      if (++emptyToolRounds >= 3) {
+      if (++emptyToolRounds >= 5) {
         return { action: 'stop_no_progress' };
       }
       return {

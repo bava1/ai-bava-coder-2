@@ -1,9 +1,9 @@
 appId: com.bavastudio.aibavacoder2
 asar: true
-buildNumber: "34"
-buildVersion: "0.3.6.0"
+buildNumber: "36"
+buildVersion: "0.3.8.0"
 directories:
-  output: release/0.3.6
+  output: release/0.3.8
 files:
   - dist/**/*
   - build/icon.ico
@@ -16,8 +16,8 @@ win:
     - target: portable
       arch: x64
 nsis:
-  artifactName: ${productName}-Setup-0.3.6.${ext}
-  uninstallDisplayName: ${productName} 0.3.6
+  artifactName: ${productName}-Setup-0.3.8.${ext}
+  uninstallDisplayName: ${productName} 0.3.8
   oneClick: true
   perMachine: false
   createStartMenuShortcut: true
@@ -26,4 +26,4 @@ nsis:
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
 portable:
-  artifactName: ${productName}-Portable-0.3.6.${ext}
+  artifactName: ${productName}-Portable-0.3.8.${ext}

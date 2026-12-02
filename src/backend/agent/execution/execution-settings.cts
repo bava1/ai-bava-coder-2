@@ -47,7 +47,9 @@ export function executionLimits(settings: AgentSettings): ExecutionLimits {
       calls: Number.MAX_SAFE_INTEGER,
       timeoutMs: Number.MAX_SAFE_INTEGER,
       readBytes: Number.MAX_SAFE_INTEGER,
-      ...fixedAgentBudgets,
+      resultBytes: fixedAgentBudgets.resultBytes,
+      totalResultBytes: Number.MAX_SAFE_INTEGER,
+      contextBytes: Number.MAX_SAFE_INTEGER,
     };
   }
   const values = settings.profile === 'custom' ? settings.custom : agentPresets[settings.profile];

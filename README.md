@@ -2,7 +2,7 @@
 
 AI-Bava-Coder-2 — десктопный AI-агент и рабочий чат для программирования под Windows (Electron, TypeScript, Node.js, HTML/CSS). Поддерживает проектные чаты, вложения (код, изображения, PDF, DOCX), проводник проекта, безопасное выполнение команд и автономную правку кода с откатом изменений.
 
-**Версия 0.3.6.** Готовые сборки для Windows 10/11 x64 (Installer и Portable) создаются в `release/0.3.6/`.
+**Версия 0.3.7.** Готовые сборки для Windows 10/11 x64 (Installer и Portable) создаются в `release/0.3.7/`.
 
 ## Требования и запуск из исходников
 
@@ -20,19 +20,19 @@ npm.cmd start
 ## Сборка релизов Windows
 
 ```powershell
-npm.cmd run dist:win        # Installer (NSIS) + Portable в release/0.3.6/
+npm.cmd run dist:win        # Installer (NSIS) + Portable в release/0.3.7/
 npm.cmd run dist:installer  # Только Installer
 npm.cmd run dist:portable   # Только Portable
 ```
 
-- `AI-Bava-Coder-2-Setup-0.3.6.exe` — установщик для текущего пользователя.
-- `AI-Bava-Coder-2-Portable-0.3.6.exe` — переносимая версия, запускается напрямую без установки Node.js и Git.
+- `AI-Bava-Coder-2-Setup-0.3.7.exe` — установщик для текущего пользователя.
+- `AI-Bava-Coder-2-Portable-0.3.7.exe` — переносимая версия, запускается напрямую без установки Node.js и Git.
 
 > Сборки не подписаны цифровой подписью, поэтому при первом запуске Windows SmartScreen может показать предупреждение.
 
 ## Развёртывание на другом ПК
 
-1. **Без установки инструментов:** скопируйте `AI-Bava-Coder-2-Portable-0.3.6.exe` (или `Setup`) на другой компьютер с Windows x64 и запустите.
+1. **Без установки инструментов:** скопируйте `AI-Bava-Coder-2-Portable-0.3.7.exe` (или `Setup`) на другой компьютер с Windows x64 и запустите.
 2. **Из исходников:** клонируйте репозиторий, выполните `npm install` и `npm start` (или `npm run dist:win`).
 3. **Данные и ключи:** настройки, чаты и история хранятся локально в `%APPDATA%\AI-Bava-Coder-2`. API-ключи шифруются через Windows DPAPI (`safeStorage`) с привязкой к конкретному ПК и учётной записи Windows, поэтому на новом компьютере ключи провайдеров нужно ввести заново.
 

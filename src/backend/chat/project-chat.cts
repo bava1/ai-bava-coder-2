@@ -169,6 +169,7 @@ export class ProjectChat {
               newRound = true;
             }
             if (event.type === 'tool_started') attempt.toolsStarted = true;
+            if (event.usage?.metrics) attempt.metrics = event.usage.metrics;
             env.onAgent(event);
           },
           onCodingOutcome(outcome) { Object.assign(attempt, outcome); },

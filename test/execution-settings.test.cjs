@@ -46,8 +46,8 @@ test('unlimited is the default profile and removes step, call, time and read lim
   assert.deepEqual([limits.steps, limits.calls, limits.timeoutMs, limits.readBytes],
     [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER]);
   assert.equal(limits.resultBytes, 24 * 1024);
-  assert.equal(limits.totalResultBytes, 256 * 1024);
-  assert.equal(limits.contextBytes, 400 * 1024);
+  assert.equal(limits.totalResultBytes, Number.MAX_SAFE_INTEGER);
+  assert.equal(limits.contextBytes, Number.MAX_SAFE_INTEGER);
 });
 
 async function stateFile(t) {

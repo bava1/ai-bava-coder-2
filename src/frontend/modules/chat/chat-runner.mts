@@ -73,7 +73,7 @@ export function setupChatRunner(
     };
 
     activeChat = run;
-    hub.setActiveRun(run.requestId);
+    hub.setActiveRun(run.chatId);
     deps.composer.setNotice('');
     deps.getActivity()?.setState('Generating…');
     deps.feed.renderMessages();
