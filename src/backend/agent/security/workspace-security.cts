@@ -1,107 +1,34 @@
 import { randomUUID } from 'node:crypto';
-import { join, win32 } from 'node:path';
-import type { LibraryHandle } from 'koffi';
+import { win32 } from 'node:path';
 import { ChatError } from '../../providers/contract/llm-provider.cjs';
+import {
+  PathOpenError,
+  unavailableWorkspaceMessage as unavailable,
+  WorkspaceReadSizeError,
+  WorkspaceRecoveryError,
+  type FileUpdate,
+} from './types.cjs';
+import { inside, validPart, visiblePart, workspaceParts } from './path-guard.cjs';
+import {
+  backupAndNoFollow,
+  caseInsensitiveNoReparse,
+  directoryAttribute,
+  editAccess,
+  getWindowsApi,
+  nativeCall,
+  noMoreFiles,
+  openExisting,
+  privateAttributes,
+  readAccess,
+  shareRead,
+  shareWrite,
+  synchronousNoFollow,
+  unsafeAttributes,
+  type Handle,
+  type WindowsApi,
+} from './windows-fs.cjs';
 
-export class WorkspaceReadSizeError extends ChatError {
-  constructor(readonly bytes: number) { super('The file exceeds the current read limit.'); }
-}
-
-type Handle = number | bigint;
-const directoryAttribute = 0x10;
-const privateAttributes = 0x02 | 0x04; // hidden, system
-const unsafeAttributes = 0x40 | 0x400 | 0x1000 | 0x4000; // device, reparse, offline, encrypted
-const readAccess = 0x00100081; // SYNCHRONIZE | FILE_READ_ATTRIBUTES | FILE_READ_DATA / FILE_LIST_DIRECTORY
-const editAccess = readAccess | 0x00010002; // DELETE | FILE_WRITE_DATA
-const shareRead = 1;
-const shareWrite = 2;
-const openExisting = 3;
-const backupAndNoFollow = 0x02200000;
-const caseInsensitiveNoReparse = 0x1040;
-const synchronousNoFollow = 0x00200020;
-const noMoreFiles = 0x80000006;
-const unavailable = 'The Workspace path is unavailable or blocked by the read-only safety policy.';
-
-class PathOpenError extends ChatError {
-  constructor(readonly status: number) { super(unavailable); }
-}
-
-export class WorkspaceRecoveryError extends ChatError {}
-
-interface FileUpdate {
-  path: string;
-  expected: Buffer | null;
-  replacement: Buffer | null;
-}
-
-const blocked = /^(?:node_modules|dist|release|logs|build|coverage|vendor|secrets?|credentials?|desktop-state\.json|nvidia-key\.bin|openrouter-key\.bin|provider-models\.json)$/i;
-const sensitiveName = /(?:[._ -]|^)(?:secrets?|tokens?|credentials?|passwords?|api[._ -]?keys?|private[._ -]?keys?|id_(?:rsa|ed25519|dsa|ecdsa))(?=[._ -]|$)|\.(?:pem|key|pfx|p12|keystore|kdbx|jks|ppk|env|tfstate|log)$/i;
-const invalid = /[<>:"|?*\x00-\x1f]|\p{C}/u;
-const device = /^(?:con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i;
-
-function validPart(part: string): boolean {
-  return part.length > 0 && part.length <= 255 && !invalid.test(part) && !device.test(part) &&
-    !/[. ]$/.test(part);
-}
-
-const allowedDotfiles = /^\.(?:gitignore|gitattributes|editorconfig|dockerignore|npmrc|python-version|nvmrc|node-version|prettierrc(?:\.[a-z]+)?|eslintrc(?:\.[a-z]+)?|ruff\.toml|flake8|coveragerc|env\.(?:example|sample|template))$/i;
-
-export function visiblePart(part: string): boolean {
-  return validPart(part) && (!part.startsWith('.') || allowedDotfiles.test(part)) && !blocked.test(part) && !sensitiveName.test(part);
-}
-
-export function workspaceParts(path: string): string[] {
-  if (path === '.') return [];
-  if (path.length === 0 || path.length > 240) throw new ChatError('Use a relative path inside the Workspace.');
-  const parts = path.split(/[\\/]/);
-  if (parts.length > 12 || !parts.every(visiblePart)) {
-    throw new ChatError('The path is outside the Workspace or blocked by the read-only safety policy.');
-  }
-  return parts;
-}
-
-function nativeCall(fn: ReturnType<LibraryHandle['func']>, ...args: unknown[]): Promise<number> {
-  return new Promise((resolve, reject) => {
-    fn.async(...args, (error: unknown, value: number) => error ? reject(error) : resolve(value));
-  });
-}
-
-async function bindWindows() {
-  if (process.platform !== 'win32' || process.arch !== 'x64') throw new ChatError(unavailable);
-  const { default: koffi } = await import('koffi');
-  const system = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
-  const kernel = koffi.load(join(system, 'kernel32.dll'));
-  const nt = koffi.load(join(system, 'ntdll.dll'));
-  koffi.struct('BavaUnicodePath', { length: 'uint16_t', capacity: 'uint16_t', text: 'void *' });
-  const objectAttributes = koffi.struct('BavaWorkspaceObject', {
-    length: 'uint32_t', root: 'uintptr_t', name: 'BavaUnicodePath *', attributes: 'uint32_t',
-    descriptor: 'void *', qualityOfService: 'void *',
-  });
-  return {
-    size: koffi.sizeof(objectAttributes),
-    driveType: kernel.func('uint32_t __stdcall GetDriveTypeW(const char16_t *root)'),
-    create: kernel.func('intptr_t __stdcall CreateFileW(const char16_t *name, uint32_t access, uint32_t share, void *security, uint32_t creation, uint32_t flags, void *templateFile)'),
-    close: kernel.func('int __stdcall CloseHandle(uintptr_t handle)'),
-    info: kernel.func('int __stdcall GetFileInformationByHandle(uintptr_t handle, void *info)'),
-    finalName: kernel.func('uint32_t __stdcall GetFinalPathNameByHandleW(uintptr_t handle, void *name, uint32_t size, uint32_t flags)'),
-    volumeInfo: kernel.func('int __stdcall GetVolumeInformationByHandleW(uintptr_t handle, void *label, uint32_t labelSize, void *serialNumber, void *maxComponent, void *flags, void *filesystemName, uint32_t filesystemNameSize)'),
-    openRelative: nt.func('int __stdcall NtCreateFile(void *handle, uint32_t access, BavaWorkspaceObject *name, void *status, void *allocation, uint32_t attributes, uint32_t share, uint32_t disposition, uint32_t options, void *ea, uint32_t eaLength)'),
-    query: nt.func('int __stdcall NtQueryDirectoryFile(uintptr_t handle, void *event, void *apc, void *context, void *status, void *buffer, uint32_t size, uint32_t kind, uint8_t single, void *name, uint8_t restart)'),
-    read: nt.func('int __stdcall NtReadFile(uintptr_t handle, void *event, void *apc, void *context, void *status, void *buffer, uint32_t size, void *offset, void *key)'),
-    write: nt.func('int __stdcall NtWriteFile(uintptr_t handle, void *event, void *apc, void *context, void *status, void *buffer, uint32_t size, void *offset, void *key)'),
-    rename: nt.func('int __stdcall NtSetInformationFile(uintptr_t handle, void *status, void *value, uint32_t size, uint32_t infoClass)'),
-    setInfo: kernel.func('int __stdcall SetFileInformationByHandle(uintptr_t handle, uint32_t infoClass, void *value, uint32_t size)'),
-    flush: kernel.func('int __stdcall FlushFileBuffers(uintptr_t handle)'),
-  };
-}
-
-let binding: ReturnType<typeof bindWindows> | undefined;
-type WindowsApi = Awaited<ReturnType<typeof bindWindows>>;
-
-function inside(parent: string, candidate: string): boolean {
-  const relative = win32.relative(parent.toLowerCase(), candidate.toLowerCase());
-  return !win32.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..\\');
-}
+export { WorkspaceReadSizeError, WorkspaceRecoveryError, visiblePart, workspaceParts };
 
 export class WorkspaceRoot {
   private constructor(
@@ -115,7 +42,7 @@ export class WorkspaceRoot {
     if (!/^[a-z]:\\/i.test(path)) throw new ChatError(unavailable);
     const parts = path.slice(3).split('\\');
     if (parts.length > 40 || !parts.every(validPart)) throw new ChatError(unavailable);
-    const api = await (binding ??= bindWindows());
+    const api = await getWindowsApi();
     signal.throwIfAborted();
     const drive = path.slice(0, 3);
     if (api.driveType(drive) !== 3) throw new ChatError(unavailable); // DRIVE_FIXED
