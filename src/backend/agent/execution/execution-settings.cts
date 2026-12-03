@@ -49,7 +49,7 @@ export function executionLimits(settings: AgentSettings): ExecutionLimits {
       readBytes: Number.MAX_SAFE_INTEGER,
       resultBytes: fixedAgentBudgets.resultBytes,
       totalResultBytes: Number.MAX_SAFE_INTEGER,
-      contextBytes: Number.MAX_SAFE_INTEGER,
+      contextBytes: fixedAgentBudgets.contextBytes,
     };
   }
   const values = settings.profile === 'custom' ? settings.custom : agentPresets[settings.profile];

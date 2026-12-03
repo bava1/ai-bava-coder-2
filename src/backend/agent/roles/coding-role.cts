@@ -208,9 +208,6 @@ export function createCodingRole(prompt: string, codingInstructions: string): Ag
       if (marker?.[1] === 'TASK_BLOCKED' && answer) {
         return { action: 'partial', partial: { message: 'The Coding Agent reported a blocker.', code: 'task_blocked' }, answer };
       }
-      if (marker?.[1] === 'TASK_INCOMPLETE' && answer) {
-        return { action: 'partial', partial: { message: 'The Coding Agent reported unfinished work.', code: 'task_incomplete' }, answer };
-      }
       if (answer && verified &&
           ((marker?.[1] === 'TASK_COMPLETE ANSWER' && !workspaceWork) ||
            (marker?.[1] === 'TASK_COMPLETE WORKSPACE' && (applied || checks.size > 0 || (!workspaceWork && evidenceCount > 0))))) {

@@ -34,7 +34,7 @@ export const codingInstructions =
   'When code and tests are ready, execute tests via run_command or run_tests to verify actual outcomes. ' +
   'Only when all required files are physically created and verified with passing tests, output the final completion status. ' +
   'Start the final answer with TASK_COMPLETE ANSWER for a pure question, TASK_COMPLETE WORKSPACE for verified file and test work, ' +
-  'TASK_INCOMPLETE for unfinished work, or TASK_BLOCKED when a real blocker occurs. Explain the outcome in the user’s language.';
+  'or TASK_BLOCKED only when a real external blocker prevents continuing. Explain the outcome in the user’s language.';
 
 export type CodingOutcome = {
   runId: string;
