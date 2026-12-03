@@ -31,11 +31,13 @@ export function setupCodingReview(
       if (generation !== revision || !history.open) return;
       historyEntries.textContent = '';
       if (!entries.length) historyEntries.textContent = 'No coding sessions for this Workspace.';
-      for (const entry of entries) {
+      for (const [index, entry] of entries.entries()) {
         const label = document.createElement('h3');
-        label.textContent = new Date(entry.at).toLocaleString() + ' · ' + entry.status;
+        const filesSummary = entry.paths.length ? `${entry.paths.length} file${entry.paths.length === 1 ? '' : 's'}` : 'No files changed';
+        label.textContent = (index === 0 ? 'Latest · ' : '') + new Date(entry.at).toLocaleString() + ' · ' + entry.status + ' · ' + filesSummary;
         const details = document.createElement('pre');
-        details.textContent = [entry.prompt, ...entry.actions, entry.recovery ? 'Recovery: ' + entry.recovery : ''].join('\n');
+        const filesLine = entry.paths.length ? `Files (${entry.paths.length}):\n  ${entry.paths.join('\n  ')}` : 'Files: none';
+        details.textContent = [entry.prompt, filesLine, ...entry.actions, entry.recovery ? 'Recovery: ' + entry.recovery : ''].filter(Boolean).join('\n');
         historyEntries.append(label, details);
       }
       undo.disabled = !entries.some(({ recovery }) => recovery && recovery !== 'undone');

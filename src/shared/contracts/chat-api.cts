@@ -18,7 +18,9 @@ export type DesktopMenuRequest = { kind: 'project'; workspace: string; path: str
   { kind: 'chat'; role: string; selection: string; plain: string; markdown: string; code?: string } |
   { kind: 'conversation'; hasMessages: boolean; canClear: boolean };
 export type ExecutionPhase = ChatIdentity & { id: string; phase: 'thinking' | 'workspace' | 'approval' | 'tests'; startedAt: number };
-export type FilesChanged = { workspace: string; paths: string[] };
+export type FileChangeKind = 'created' | 'modified' | 'removed';
+export type FileChangeEntry = { path: string; kind: FileChangeKind };
+export type FilesChanged = { workspace: string; paths: string[]; changes?: FileChangeEntry[] };
 export type ApprovalGeometry = { id: string; x: number; y: number; width: number; height: number; top: number; bottom: number };
 
 export type ChatResult =

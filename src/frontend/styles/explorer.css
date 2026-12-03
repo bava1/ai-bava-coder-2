@@ -131,6 +131,24 @@
   transition: background .15s ease;
 }
 
+.tree-row[data-change="created"] .tree-label { color: #73c991; }
+.tree-row[data-change="modified"] .tree-label { color: #e2c08d; }
+.tree-change-badge {
+  flex: none;
+  margin-left: auto;
+  padding-left: 4px;
+  font: 700 10.5px/1 "Cascadia Mono", Consolas, monospace;
+}
+.tree-row[data-change="created"] .tree-change-badge { color: #73c991; }
+.tree-row[data-change="modified"] .tree-change-badge { color: #e2c08d; }
+.tree-change-badge--folder { font-size: 13px; line-height: 1; }
+@media (prefers-color-scheme: light) {
+  .tree-row[data-change="created"] .tree-label,
+  .tree-row[data-change="created"] .tree-change-badge { color: #1b7f3b; }
+  .tree-row[data-change="modified"] .tree-label,
+  .tree-row[data-change="modified"] .tree-change-badge { color: #9a6700; }
+}
+
 .tree-chevron,
 .tree-indent-spacer,
 .tree-icon {

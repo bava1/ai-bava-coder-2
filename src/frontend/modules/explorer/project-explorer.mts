@@ -1,13 +1,18 @@
 import type { ExplorerService } from '../../core/adapter.mjs';
 import type { FeatureModule } from '../../core/module-contract.mjs';
-import type { WorkspaceState } from '../../../shared/contracts/desktop-api.cjs';
+import type { FileChangeKind, WorkspaceState } from '../../../shared/contracts/desktop-api.cjs';
 import { createChevronIcon, createFileIcon, createFolderIcon, isMutedEntry } from '../../ui/file-icons.mjs';
+
+export interface ExplorerApi {
+  clearChanges: () => void;
+}
 
 export function setupProjectExplorer(
   service: ExplorerService,
   copyText?: (text: string) => Promise<void>,
 ): {
   update: (state: WorkspaceState) => void;
+  clearChanges: () => void;
   dispose: () => void;
 } {
   const tree = document.querySelector<HTMLElement>('#project-tree')!;
@@ -20,10 +25,60 @@ export function setupProjectExplorer(
   const contents = document.querySelector<HTMLElement>('#project-preview-content')!;
   const next = document.querySelector<HTMLButtonElement>('#project-preview-next')!;
   const versions = new WeakMap<HTMLElement, object>();
+  const cycleChanges = new Map<string, FileChangeKind>();
   let root: string | null = null;
   let revision = 0;
   let selected: { path: string; start: number } | undefined;
   let activeRow: HTMLElement | null = null;
+
+  function applyRowChangeState(row: HTMLElement, path: string, directory: boolean): void {
+    const existingBadge = row.querySelector<HTMLElement>(':scope > .tree-change-badge');
+    if (directory) {
+      let folderKind: FileChangeKind | undefined;
+      const prefix = path + '/';
+      for (const [changedPath, kind] of cycleChanges) {
+        if (!changedPath.startsWith(prefix) || kind === 'removed') continue;
+        if (kind === 'created') { folderKind = 'created'; break; }
+        folderKind = 'modified';
+      }
+      if (folderKind) {
+        row.dataset.change = folderKind;
+        const badge = existingBadge ?? document.createElement('span');
+        badge.className = 'tree-change-badge tree-change-badge--folder';
+        badge.textContent = '•';
+        badge.title = 'Contains files changed in the latest coding run';
+        if (!existingBadge) row.append(badge);
+      } else {
+        delete row.dataset.change;
+        existingBadge?.remove();
+      }
+      return;
+    }
+
+    const kind = cycleChanges.get(path);
+    if (kind && kind !== 'removed') {
+      row.dataset.change = kind;
+      const badge = existingBadge ?? document.createElement('span');
+      badge.className = 'tree-change-badge';
+      badge.textContent = kind === 'created' ? 'A' : 'M';
+      badge.title = kind === 'created' ? 'Created in latest coding run' : 'Modified in latest coding run';
+      if (!existingBadge) row.append(badge);
+    } else {
+      delete row.dataset.change;
+      existingBadge?.remove();
+    }
+  }
+
+  function syncTreeHighlights(): void {
+    for (const row of tree.querySelectorAll<HTMLElement>('.tree-folder')) {
+      const path = row.parentElement?.dataset.path;
+      if (path) applyRowChangeState(row, path, true);
+    }
+    for (const row of tree.querySelectorAll<HTMLElement>('.project-file')) {
+      const path = row.dataset.path;
+      if (path) applyRowChangeState(row, path, false);
+    }
+  }
 
   async function showFile(path: string, start = 1, update = false): Promise<void> {
     const request = { path, start };
@@ -111,6 +166,8 @@ export function setupProjectExplorer(
             };
             attachMenu(label, entry.path, true, () => { folder.open = true; });
           }
+          const summary = folder.firstElementChild;
+          if (summary instanceof HTMLElement) applyRowChangeState(summary, entry.path, true);
           element = folder;
         } else {
           const button = element instanceof HTMLButtonElement ? element : document.createElement('button');
@@ -130,6 +187,7 @@ export function setupProjectExplorer(
             button.onclick = () => void showFile(entry.path);
             attachMenu(button, entry.path, false, () => void showFile(entry.path));
           }
+          applyRowChangeState(button, entry.path, false);
           if (selected?.path === entry.path) button.setAttribute('aria-current', 'true');
           element = button;
         }
@@ -213,8 +271,16 @@ export function setupProjectExplorer(
   tree.addEventListener('focusin', onTreeActivate);
   tree.addEventListener('contextmenu', onTreeActivate);
   tree.addEventListener('keydown', onTreeKeyDown);
-  const stopFilesListener = service.onFilesChanged(({ workspace, paths }) => {
-    if (workspace === root) refreshTree(paths);
+  const stopFilesListener = service.onFilesChanged(({ workspace, paths, changes }) => {
+    if (workspace !== root) return;
+    const entries = changes ?? paths.map((path) => ({ path, kind: 'modified' as const }));
+    for (const { path, kind } of entries) {
+      if (kind === 'removed') cycleChanges.delete(path);
+      else if (cycleChanges.get(path) === 'created' && kind === 'modified') continue;
+      else cycleChanges.set(path, kind);
+    }
+    syncTreeHighlights();
+    refreshTree(paths);
   });
 
   return {
@@ -224,11 +290,16 @@ export function setupProjectExplorer(
       root = path;
       revision++;
       selected = undefined;
+      cycleChanges.clear();
       if (preview.open) preview.close();
       tree.replaceChildren();
       refresh.hidden = !root;
       if (collapse) collapse.hidden = !root;
       refreshTree();
+    },
+    clearChanges() {
+      cycleChanges.clear();
+      syncTreeHighlights();
     },
     dispose() {
       stopFilesListener();
@@ -244,7 +315,7 @@ export function setupProjectExplorer(
   };
 }
 
-export function createExplorerModule(): FeatureModule {
+export function createExplorerModule(): FeatureModule<ExplorerApi> {
   return {
     id: 'explorer',
     slot: 'left-panel',
@@ -252,6 +323,7 @@ export function createExplorerModule(): FeatureModule {
       const explorer = setupProjectExplorer(adapter.explorer, adapter.chat.copyChatText);
       const stopDesktop = hub.subscribe('desktop', (state) => explorer.update(state.workspace), true);
       return {
+        api: { clearChanges: explorer.clearChanges },
         dispose() {
           stopDesktop();
           explorer.dispose();

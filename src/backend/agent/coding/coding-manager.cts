@@ -6,6 +6,7 @@ import type { Authorize } from '../security/approval-policy.cjs';
 import type { AgentEvent } from '../core/agent-core.cjs';
 import { CodingJournal } from './coding-journal.cjs';
 import type { CodingRecord, HistorySummary } from './coding-journal.cjs';
+import type { FileChangeEntry } from '../../../shared/contracts/chat-api.cjs';
 import { changeArgumentHint, contentHash, diffFile, editLimit, maxFiles, prepareChanges, validateChangeFields } from './change-proposals.cjs';
 import { normalizeAlias } from '../core/tool-registry.cjs';
 import type { FileEdit } from './change-proposals.cjs';
@@ -102,7 +103,7 @@ export class CodingManager {
     private readonly tests = runNodeTests,
     private readonly policy?: (workspace: string, current: () => string | null) => Authorize,
     private readonly publishApproval?: (entry: string) => void,
-    private readonly publishFiles?: (workspace: string, paths: string[]) => void,
+    private readonly publishFiles?: (workspace: string, paths: string[], changes?: FileChangeEntry[]) => void,
     private readonly publishTesting?: (workspace: string) => void,
     publishServers?: (running: boolean) => void,
   ) { this.servers = new ManagedServers(publishServers); }
@@ -300,12 +301,16 @@ export class CodingManager {
             revision++;
             for (const fingerprint of fingerprints) appliedEdits.add(fingerprint);
             const changedPaths = edits.map(({ path }) => path.replaceAll('\\', '/'));
+            const fileChanges: FileChangeEntry[] = edits.map(({ path, before, after }) => ({
+              path: path.replaceAll('\\', '/'),
+              kind: before === null ? 'created' : after === null ? 'removed' : 'modified',
+            }));
             const keepPassedTests = lastTest?.status === 'passed' && isDocOnlyChange(changedPaths);
             if (!keepPassedTests) lastTest = undefined;
             report({ files: 'applied', tests: keepPassedTests ? outcome.tests : (outcome.tests === 'not run' ? 'not run' : 'outdated') });
             action('File changes applied and verified: ' + changedPaths.join(', '));
             await this.journal.save(record);
-            this.publishFiles?.(workspace, changedPaths);
+            this.publishFiles?.(workspace, changedPaths, fileChanges);
             return { status: 'applied', files: changedPaths,
               changes: edits.map(({ path }, index) => ({ path: path.replaceAll('\\', '/'), operation: operations[index] })),
               description, tests: outcome.tests };
@@ -443,7 +448,7 @@ export class CodingManager {
             report({ files: 'applied' });
             action('Removed: ' + normalizedRelPath);
             await this.journal.save(record);
-            this.publishFiles?.(workspace, [normalizedRelPath]);
+            this.publishFiles?.(workspace, [normalizedRelPath], [{ path: normalizedRelPath, kind: 'removed' }]);
             return {
               status: 'applied',
               changes: [{ path: normalizedRelPath, operation: 'remove' }],
@@ -533,7 +538,10 @@ export class CodingManager {
           approved.verify();
           this.publishApproval?.('Undo · ' + approved.method);
           await root.updateFiles(buffers(inverse), signal);
-          this.publishFiles?.(workspace, inverse.map(({ path }) => path));
+          this.publishFiles?.(workspace, inverse.map(({ path }) => path), inverse.map(({ path, before, after }) => ({
+            path: path.replaceAll('\\', '/'),
+            kind: before === null ? 'created' : after === null ? 'removed' : 'modified',
+          })));
         }
         catch (error) {
           record.actions.push('Undo did not complete. Recovery record retained.');

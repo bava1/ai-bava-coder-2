@@ -4,7 +4,7 @@ import { resolveAgentProfile } from './core/agent-profile.mjs';
 import { StateHub } from './core/state-hub.mjs';
 import { createActivityModule, type AgentActivityApi } from './modules/activity/agent-activity.mjs';
 import { createChatModule } from './modules/chat/chat-module.mjs';
-import { createExplorerModule } from './modules/explorer/project-explorer.mjs';
+import { createExplorerModule, type ExplorerApi } from './modules/explorer/project-explorer.mjs';
 import { createReviewModule, type CodingReviewApi } from './modules/review/coding-review.mjs';
 import { createSettingsModule, type SettingsCenterApi } from './modules/settings/settings-center.mjs';
 import { createAppShell } from './shell/app-shell.mjs';
@@ -26,6 +26,7 @@ shell.register(createActivityModule((chatId) => shell.getApi<CodingReviewApi>('c
 shell.register(createSettingsModule());
 shell.register(createChatModule({
   getActivity: () => shell.getApi<AgentActivityApi>('activity'),
+  getExplorer: () => shell.getApi<ExplorerApi>('explorer'),
   getReview: () => shell.getApi<CodingReviewApi>('coding-review'),
   getSettings: () => shell.getApi<SettingsCenterApi>('settings'),
   setShellStatus: (status, warning) => shell.setStatus(status, warning),

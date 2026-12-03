@@ -3,6 +3,7 @@ import { errorText, type StateHub } from '../../core/state-hub.mjs';
 import type { ExecutionPhase } from '../../../shared/contracts/desktop-api.cjs';
 import type { ChatAttempt, ChatIdentity, ChatLibrary, ChatMode, ChatTarget, ChatTurnRecord, ProjectChatRequest } from '../../../shared/types/chat.cjs';
 import type { AgentActivityApi } from '../activity/agent-activity.mjs';
+import type { ExplorerApi } from '../explorer/project-explorer.mjs';
 import type { CodingReviewApi } from '../review/coding-review.mjs';
 import type { ChatComposerApi } from './chat-composer.mjs';
 import type { ChatFeedApi } from './chat-feed.mjs';
@@ -38,6 +39,7 @@ export function setupChatRunner(
     composer: ChatComposerApi;
     feed: ChatFeedApi;
     getActivity: () => AgentActivityApi | undefined;
+    getExplorer?: () => ExplorerApi | undefined;
     getReview: () => CodingReviewApi | undefined;
     scope: () => ChatTarget | undefined;
     isVisible: (identity: ChatIdentity) => boolean;
@@ -78,7 +80,10 @@ export function setupChatRunner(
     deps.getActivity()?.setState('Generating…');
     deps.feed.renderMessages();
     deps.composer.renderControls();
-    if (mode === 'coding') deps.getReview()?.clear(target.chatId);
+    if (mode === 'coding') {
+      deps.getReview()?.clear(target.chatId);
+      deps.getExplorer?.()?.clearChanges();
+    }
     if (restoreFocus) deps.composer.focusInput();
 
     const startedAt = Date.now();

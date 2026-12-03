@@ -5,6 +5,7 @@ import type { DesktopState } from '../../../shared/contracts/desktop-api.cjs';
 import type { ChatIdentity, ChatLibrary, ChatTarget } from '../../../shared/types/chat.cjs';
 import { showMenu } from '../../ui/popup-menu.mjs';
 import type { AgentActivityApi } from '../activity/agent-activity.mjs';
+import type { ExplorerApi } from '../explorer/project-explorer.mjs';
 import type { CodingReviewApi } from '../review/coding-review.mjs';
 import type { SettingsCenterApi } from '../settings/settings-center.mjs';
 import { setupChatComposer, type ChatComposerApi } from './chat-composer.mjs';
@@ -22,6 +23,7 @@ export interface ChatModuleApi {
  */
 export function createChatModule(deps: {
   getActivity: () => AgentActivityApi | undefined;
+  getExplorer?: () => ExplorerApi | undefined;
   getReview: () => CodingReviewApi | undefined;
   getSettings: () => SettingsCenterApi | undefined;
   setShellStatus: (status: string, warning?: boolean) => void;
@@ -91,6 +93,7 @@ export function createChatModule(deps: {
         composer,
         feed,
         getActivity: deps.getActivity,
+        getExplorer: deps.getExplorer,
         getReview: deps.getReview,
         scope,
         isVisible,

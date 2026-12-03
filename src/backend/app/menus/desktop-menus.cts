@@ -85,6 +85,7 @@ export async function desktopMenu(window: BrowserWindow, request: unknown, curre
       ];
     } else if (entry && workspace) {
       const { relative, directory, available } = entry;
+      const name = relative.split('/').at(-1) ?? relative;
       const selectedWorkspace = workspace;
       const checked = (fn: (absolute: string) => void) => () => {
         void useEntry(selectedWorkspace, relative, directory, current, fn).catch(() => undefined);
@@ -93,6 +94,7 @@ export async function desktopMenu(window: BrowserWindow, request: unknown, curre
         { label: 'Open', enabled: available && (directory || supportsText(relative)), click: select('open') },
         { label: 'Show in Explorer', enabled: available, click: checked((absolute) => shell.showItemInFolder(absolute)) },
         { type: 'separator' },
+        { label: directory ? 'Copy Name' : 'Copy File Name', enabled: available, click: checked(() => { void clipboard.writeText(name).catch(() => undefined); }) },
         { label: 'Copy Path', enabled: available, click: checked((absolute) => { void clipboard.writeText(absolute).catch(() => undefined); }) },
         { label: 'Copy Relative Path', enabled: available, click: checked(() => { void clipboard.writeText(relative).catch(() => undefined); }) },
         { type: 'separator' }, { label: 'Refresh', click: select('refresh') },

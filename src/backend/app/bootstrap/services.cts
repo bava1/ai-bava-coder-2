@@ -125,9 +125,9 @@ export function createAppServices(window: BrowserWindow, stores: AppStores, stat
     undefined,
     (workspace, current) => policy.begin(workspace, current, approvals.manager),
     (entry) => sendDesktop('desktop:approval-activity', { entry, identity: runs.identity() }),
-    (workspace, paths) => {
+    (workspace, paths, changes) => {
       if (workspace !== currentWorkspace()) return;
-      sendDesktop('desktop:files-changed', { workspace, paths });
+      sendDesktop('desktop:files-changed', { workspace, paths, changes });
       if (paths.length) void ensureLibrary().then(() => library.serial(() => library.noteFilesChanged(workspace))).catch(() => undefined);
     },
     (workspace) => { if (workspace === currentWorkspace()) phase('tests'); },
