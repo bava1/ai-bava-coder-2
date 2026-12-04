@@ -12,7 +12,7 @@ export type ReviewService = Pick<
 
 export type SettingsProviderService = Pick<
   DesktopApi,
-  'replaceProviderKey' | 'removeProviderKey' | 'testProvider' | 'addProvider' | 'removeProvider'
+  'replaceProviderKey' | 'removeProviderKey' | 'testProvider' | 'checkProviderLimits' | 'addProvider' | 'removeProvider'
 >;
 
 export type SettingsService = SettingsProviderService &
@@ -95,6 +95,7 @@ export function createDesktopAdapter(desktop: DesktopApi): FrontendAdapter {
       replaceProviderKey: (provider) => desktop.replaceProviderKey(provider),
       removeProviderKey: (provider) => desktop.removeProviderKey(provider),
       testProvider: (provider) => desktop.testProvider(provider),
+      checkProviderLimits: (provider) => desktop.checkProviderLimits(provider),
       addProvider: (input) => desktop.addProvider(input),
       removeProvider: (provider) => desktop.removeProvider(provider),
     },

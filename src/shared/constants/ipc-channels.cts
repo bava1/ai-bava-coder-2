@@ -28,6 +28,7 @@ export const ipcChannels = {
   replaceProviderKey: 'desktop:replace-provider-key',
   removeProviderKey: 'desktop:remove-provider-key',
   testProvider: 'desktop:test-provider',
+  checkProviderLimits: 'desktop:check-provider-limits',
   addProvider: 'desktop:add-provider',
   removeProvider: 'desktop:remove-provider',
   chatLibrary: 'desktop:chat-library',

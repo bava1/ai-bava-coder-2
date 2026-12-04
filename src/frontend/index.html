@@ -357,6 +357,16 @@
               <div><dt>Selected chat model</dt><dd id="settings-selected-model"></dd></div>
               <div><dt>Workspace agent model</dt><dd id="settings-agent-model"></dd></div>
             </dl>
+            <div class="provider-limits-panel">
+              <div class="provider-limits-head">
+                <strong>Provider limits</strong>
+                <div class="provider-limits-controls">
+                  <select id="provider-limits-select" aria-label="Provider for limit check"></select>
+                  <button id="check-provider-limits" class="button button-secondary" type="button">Check Limits</button>
+                </div>
+              </div>
+              <div id="provider-limits-result" class="provider-limits-result" role="status"></div>
+            </div>
             <p>AI Chat sends messages and recent chat history to the selected provider. Inspect Workspace and Coding Agent also send selected Workspace excerpts.</p>
           </section>
           <section id="settings-agent" class="settings-section" aria-labelledby="heading-agent" hidden>

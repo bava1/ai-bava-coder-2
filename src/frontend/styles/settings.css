@@ -69,6 +69,16 @@
 .add-provider-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
 .provider-url-hint, .provider-endpoint-meta { color: var(--muted); font-size: 12px; margin-block: 6px 8px; overflow-wrap: anywhere; }
 .provider-url-hint code { font-size: 11px; }
+.provider-limits-panel { border: 1px solid var(--border); border-radius: 8px; padding: 11px 12px; background: var(--input); display: grid; gap: 8px; }
+.provider-limits-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.provider-limits-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.provider-limits-controls select { min-width: 150px; }
+.provider-limits-result { font-size: 12px; color: var(--muted); display: grid; gap: 4px; }
+.provider-limits-result[data-tone="error"] { color: var(--removed-text); }
+.provider-limits-list { margin: 2px 0 0; display: grid; gap: 4px; }
+.provider-limits-list div { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--border); padding-top: 4px; }
+.provider-limits-list dt { color: var(--muted); }
+.provider-limits-list dd { margin: 0; color: var(--text); font-weight: 600; }
 
 .model-filter-bar { display: grid; gap: 8px; }
 .model-search-label { display: grid; gap: 5px; font-weight: 600; }

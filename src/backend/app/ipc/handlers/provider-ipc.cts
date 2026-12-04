@@ -1,8 +1,9 @@
 import { dialog, ipcMain } from 'electron';
-import type { NvidiaKeyResult, ProviderMutationResult, ProviderTestResult } from '../../../../shared/contracts/desktop-api.cjs';
+import type { NvidiaKeyResult, ProviderLimitsResult, ProviderMutationResult, ProviderTestResult } from '../../../../shared/contracts/desktop-api.cjs';
 import type { ProviderId } from '../../../../shared/types/provider.cjs';
 import { ChatError, isRecord } from '../../../../shared/utils/errors.cjs';
 import { defaultAiModel, isValidModelId, providerOfModel } from '../../../providers/index.cjs';
+import { queryProviderLimits } from '../../../providers/catalog/provider-limits.cjs';
 import { promptForProviderKey } from '../../windows/key-prompt-window.cjs';
 import type { AppIpcContext } from '../ipc-context.cjs';
 import { syncProviderCatalog } from './provider-sync.cjs';
@@ -122,6 +123,16 @@ export function registerProviderIpc(ctx: AppIpcContext): void {
         ...(state ? { state } : {}),
       };
     }
+  });
+
+  ipcMain.handle('desktop:check-provider-limits', async (event, ...args: unknown[]): Promise<ProviderLimitsResult> => {
+    ctx.validate(event, args, 1);
+    const target = ctx.providerRegistry.get(args[0]);
+    if (!target) {
+      const id = typeof args[0] === 'string' ? args[0] : '';
+      return { ok: false, supported: false, providerId: id, providerName: id || 'Provider', error: 'Select a configured AI provider.' };
+    }
+    return queryProviderLimits(target, () => ctx.credentials.for(target.id, target.name).read());
   });
 
   ipcMain.handle('desktop:select-model', async (event, ...args: unknown[]) => {

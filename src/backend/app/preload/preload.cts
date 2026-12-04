@@ -50,6 +50,7 @@ const desktop: DesktopApi = {
   replaceProviderKey: (provider) => ipcRenderer.invoke('desktop:replace-provider-key', provider),
   removeProviderKey: (provider) => ipcRenderer.invoke('desktop:remove-provider-key', provider),
   testProvider: (provider) => ipcRenderer.invoke('desktop:test-provider', provider),
+  checkProviderLimits: (provider) => ipcRenderer.invoke('desktop:check-provider-limits', provider),
   addProvider: (input) => ipcRenderer.invoke('desktop:add-provider', input),
   removeProvider: (provider) => ipcRenderer.invoke('desktop:remove-provider', provider),
   chatLibrary: (action) => ipcRenderer.invoke('desktop:chat-library', action),

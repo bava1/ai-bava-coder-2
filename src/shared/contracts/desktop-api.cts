@@ -10,7 +10,7 @@ import type {
 } from '../types/chat.cjs';
 
 import type { ProviderConnectionStatus, ProviderHealth, ProviderModelEntry, ProviderSummary, ProviderPresetInfo, NvidiaKeyStatus,
-  NvidiaKeyResult, ProviderTestResult, AddProviderInput, ProviderMutationResult } from './provider-api.cjs';
+  NvidiaKeyResult, ProviderTestResult, ProviderLimitsResult, AddProviderInput, ProviderMutationResult } from './provider-api.cjs';
 import type { ChatDelta, DesktopMenuAction, DesktopMenuRequest, ExecutionPhase, FilesChanged, ApprovalGeometry } from './chat-api.cjs';
 import type { SelectWorkspaceResult } from './workspace-api.cjs';
 
@@ -101,6 +101,7 @@ export interface DesktopApi {
   replaceProviderKey(provider: ProviderId): Promise<NvidiaKeyResult>;
   removeProviderKey(provider: ProviderId): Promise<NvidiaKeyResult>;
   testProvider(provider: ProviderId): Promise<ProviderTestResult>;
+  checkProviderLimits(provider: ProviderId): Promise<ProviderLimitsResult>;
   addProvider(input: AddProviderInput): Promise<ProviderMutationResult>;
   removeProvider(provider: ProviderId): Promise<ProviderMutationResult>;
   chatLibrary(action: ChatLibraryAction): Promise<ChatLibraryResult>;

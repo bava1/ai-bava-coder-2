@@ -1,5 +1,5 @@
 import type { SettingsProviderService } from '../../core/adapter.mjs';
-import type { DesktopState, NvidiaKeyStatus, ProviderHealthState } from '../../../shared/contracts/desktop-api.cjs';
+import type { DesktopState, NvidiaKeyStatus, ProviderHealthState, ProviderLimitsResult } from '../../../shared/contracts/desktop-api.cjs';
 import type { AiModel, ProviderId } from '../../../shared/types/provider.cjs';
 import {
   cleanModelLabel,
@@ -40,9 +40,14 @@ export function setupProviderSettings(
   const testProviderKeyBtn = input<HTMLButtonElement>('test-provider-key');
   const removeProviderKeyBtn = input<HTMLButtonElement>('remove-provider-key');
   const removeProviderBtn = input<HTMLButtonElement>('remove-provider');
+  const limitsProviderSelect = input<HTMLSelectElement>('provider-limits-select');
+  const checkProviderLimitsBtn = input<HTMLButtonElement>('check-provider-limits');
+  const providerLimitsResult = input<HTMLElement>('provider-limits-result');
 
   let viewedProviderId: ProviderId = 'nvidia';
   let selectedModelId = '';
+  let lastLimitsResult: ProviderLimitsResult | undefined;
+  let checkingLimits = false;
 
   const addPanel = setupAddProviderPanel(form, providersApi, {
     getState: hooks.getState,
@@ -248,10 +253,68 @@ export function setupProviderSettings(
     renderSelectedModels(selectedModelId || state.chat.model);
   }
 
+  function renderLimitsPanel(): void {
+    const state = hooks.getState();
+    const list = state?.providers ?? [];
+    const previous = limitsProviderSelect.value;
+    limitsProviderSelect.textContent = '';
+    for (const provider of list) {
+      const option = document.createElement('option');
+      option.value = provider.id;
+      option.textContent = provider.name;
+      limitsProviderSelect.append(option);
+    }
+    if (list.some((p) => p.id === previous)) limitsProviderSelect.value = previous;
+    else if (list.some((p) => p.id === 'openrouter')) limitsProviderSelect.value = 'openrouter';
+    else if (list.some((p) => p.id === viewedProviderId)) limitsProviderSelect.value = viewedProviderId;
+
+    const targetId = limitsProviderSelect.value;
+    limitsProviderSelect.disabled = hooks.isBusy() || checkingLimits || !list.length;
+    checkProviderLimitsBtn.disabled = hooks.isBusy() || checkingLimits || !targetId;
+
+    providerLimitsResult.textContent = '';
+    delete providerLimitsResult.dataset.tone;
+
+    if (checkingLimits) {
+      providerLimitsResult.textContent = `Checking limits for ${providerDisplayName(targetId)}...`;
+      return;
+    }
+    if (!lastLimitsResult || lastLimitsResult.providerId !== targetId) {
+      providerLimitsResult.textContent = 'Select a provider and click Check Limits to view available quota data.';
+      return;
+    }
+    if (!lastLimitsResult.ok) {
+      providerLimitsResult.dataset.tone = 'error';
+      providerLimitsResult.textContent = lastLimitsResult.error ?? `Could not check ${lastLimitsResult.providerName} limits.`;
+      return;
+    }
+    if (!lastLimitsResult.supported) {
+      providerLimitsResult.textContent = lastLimitsResult.summary ?? `${lastLimitsResult.providerName} does not provide an API for checking limits.`;
+      return;
+    }
+    if (lastLimitsResult.details?.length) {
+      const dl = document.createElement('dl');
+      dl.className = 'provider-limits-list';
+      for (const item of lastLimitsResult.details) {
+        const row = document.createElement('div');
+        const dt = document.createElement('dt');
+        dt.textContent = item.label;
+        const dd = document.createElement('dd');
+        dd.textContent = item.value;
+        row.append(dt, dd);
+        dl.append(row);
+      }
+      providerLimitsResult.append(dl);
+      return;
+    }
+    providerLimitsResult.textContent = lastLimitsResult.summary ?? `${lastLimitsResult.providerName} limits loaded.`;
+  }
+
   function render(): void {
     renderProviderCards();
     renderStatusPanel();
     renderModels();
+    renderLimitsPanel();
   }
 
   function resetSelection(modelId: string): void {
@@ -335,6 +398,30 @@ export function setupProviderSettings(
   replaceProviderKeyBtn.onclick = () => void manageKey(viewedProviderId, () => providersApi.replaceProviderKey(viewedProviderId));
   testProviderKeyBtn.onclick = () => void testConnection(viewedProviderId);
   removeProviderKeyBtn.onclick = () => void manageKey(viewedProviderId, () => providersApi.removeProviderKey(viewedProviderId));
+  limitsProviderSelect.onchange = () => {
+    if (lastLimitsResult && lastLimitsResult.providerId !== limitsProviderSelect.value) lastLimitsResult = undefined;
+    renderLimitsPanel();
+  };
+  checkProviderLimitsBtn.onclick = async () => {
+    const targetId = limitsProviderSelect.value;
+    if (!targetId || hooks.isBusy() || checkingLimits) return;
+    checkingLimits = true;
+    renderLimitsPanel();
+    try {
+      lastLimitsResult = await providersApi.checkProviderLimits(targetId);
+    } catch {
+      lastLimitsResult = {
+        ok: false,
+        supported: true,
+        providerId: targetId,
+        providerName: providerDisplayName(targetId),
+        error: `Could not check ${providerDisplayName(targetId)} limits.`,
+      };
+    } finally {
+      checkingLimits = false;
+      renderLimitsPanel();
+    }
+  };
 
   return {
     render,
@@ -349,6 +436,8 @@ export function setupProviderSettings(
       replaceProviderKeyBtn,
       testProviderKeyBtn,
       removeProviderKeyBtn,
+      limitsProviderSelect,
+      checkProviderLimitsBtn,
     ],
   };
 }

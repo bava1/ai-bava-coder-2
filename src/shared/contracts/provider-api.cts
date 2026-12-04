@@ -72,3 +72,19 @@ export interface ProviderTestResult {
   error?: string;
   state?: DesktopState;
 }
+
+export interface ProviderLimitsDetail {
+  label: string;
+  value: string;
+}
+
+export interface ProviderLimitsResult {
+  ok: boolean;
+  supported: boolean;
+  providerId: ProviderId;
+  providerName: string;
+  checkedAt?: number;
+  summary?: string;
+  details?: ProviderLimitsDetail[];
+  error?: string;
+}

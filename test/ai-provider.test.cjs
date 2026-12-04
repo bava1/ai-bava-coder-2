@@ -642,3 +642,49 @@ test('OpenAiProvider extracts token usage, cached tokens and cost from usage-onl
   assert.deepEqual(seenBody.stream_options, { include_usage: true });
   assert.deepEqual(usages, [{ inputTokens: 120, outputTokens: 30, totalTokens: 150, cachedTokens: 40, costUsd: 0.00045 }]);
 });
+
+test('queryProviderLimits fetches OpenRouter key quotas and marks unsupported providers gracefully', async () => {
+  const { queryProviderLimits } = require('../dist/backend/providers/catalog/provider-limits.cjs');
+
+  const nvidiaRes = await queryProviderLimits(
+    { id: 'nvidia', name: 'NVIDIA', baseUrl: 'https://integrate.api.nvidia.com/v1' },
+    async () => 'nvapi-test',
+  );
+  assert.equal(nvidiaRes.ok, true);
+  assert.equal(nvidiaRes.supported, false);
+  assert.match(nvidiaRes.summary, /does not provide/);
+
+  const missingKey = await queryProviderLimits(
+    { id: 'openrouter', name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1' },
+    async () => null,
+  );
+  assert.equal(missingKey.ok, false);
+  assert.equal(missingKey.supported, true);
+  assert.match(missingKey.error, /Add an OpenRouter API key/);
+
+  let requestedUrl = '';
+  let requestedAuth = '';
+  const openrouterRes = await queryProviderLimits(
+    { id: 'openrouter', name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1' },
+    async () => 'sk-or-test',
+    async (url, init) => {
+      requestedUrl = String(url);
+      requestedAuth = init?.headers?.Authorization ?? '';
+      return new Response(JSON.stringify({
+        data: {
+          free_model_daily_requests: { limit: 50, used: 12, remaining: 38 },
+          is_free_tier: true,
+          usage_daily: 0,
+          limit: null,
+        },
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    },
+  );
+  assert.equal(requestedUrl, 'https://openrouter.ai/api/v1/key');
+  assert.equal(requestedAuth, 'Bearer sk-or-test');
+  assert.equal(openrouterRes.ok, true);
+  assert.equal(openrouterRes.supported, true);
+  assert.match(openrouterRes.summary, /38 remaining \(12 \/ 50 used\)/);
+  assert.equal(openrouterRes.details[0].label, 'Free daily requests');
+  assert.equal(openrouterRes.details[1].value, 'Free tier');
+});
