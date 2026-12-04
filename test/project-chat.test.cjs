@@ -475,3 +475,60 @@ test('accumulates chat metrics across turns and persists them across restart', a
   assert.equal(metrics.cachedTokens, 20);
   assert.equal(metrics.costUsd, 0.002);
 });
+
+test('injects lightweight workspace overview into a brand new chat even with useHistory disabled', async (t) => {
+  const workspaceDir = await mkdtemp(join(tmpdir(), 'bava-ws-'));
+  const storeDir = await mkdtemp(join(tmpdir(), 'bava-store-'));
+  t.after(async () => {
+    await rm(workspaceDir, { recursive: true, force: true });
+    await rm(storeDir, { recursive: true, force: true });
+  });
+  await writeFile(join(workspaceDir, 'package.json'), JSON.stringify({
+    name: 'sample-app',
+    version: '1.2.3',
+    description: 'Sample workspace fixture',
+    scripts: { build: 'tsc', test: 'node --test' },
+  }));
+  await writeFile(join(workspaceDir, 'README.md'), '# Sample App\nA desktop tool for testing.');
+
+  const store = new ChatLibraryStore(storeDir, codec);
+  await store.open(workspaceDir, 'root-ws', 'chat');
+  assert.equal(store.view().useHistory, false);
+
+  const received = [];
+  const session = new ChatSession({ async *stream(input) { received.push(input.messages); yield 'OK'; } }, async () => 'test');
+  const runner = new ProjectChat(store, session);
+  const res = await send(runner, store, 'What project is this?', env({ path: workspaceDir, current: () => workspaceDir }));
+  assert(res.turn.attempts[0].sources.some((source) => source.title === 'Workspace overview'));
+  const payload = JSON.stringify(received.at(-1));
+  assert.match(payload, /sample-app@1\.2\.3/);
+  assert.match(payload, /Sample App/);
+});
+
+test('falls back to recent completed chat outcomes on generic prompts while excluding failed attempts', async (t) => {
+  const { store } = await fixture(t);
+  let fail = false;
+  const received = [];
+  const session = new ChatSession({
+    async *stream(input) {
+      received.push(input.messages);
+      if (fail) throw new ChatError('Simulated failure');
+      yield 'Implemented auth middleware cleanly';
+    },
+  }, async () => 'test');
+  const runner = new ProjectChat(store, session);
+
+  await send(runner, store, 'Add JWT auth middleware');
+  await store.create('chat');
+  fail = true;
+  await send(runner, store, 'Broken attempt that should be excluded');
+  fail = false;
+  await store.create('chat');
+  await store.setMemory(store.view().memory, true);
+
+  const output = await send(runner, store, 'Что дальше?');
+  assert(output.turn.attempts[0].sources.some((source) => source.kind === 'history' && /Implemented auth middleware cleanly/.test(source.text)));
+  const payload = JSON.stringify(received.at(-1));
+  assert.match(payload, /Implemented auth middleware cleanly/);
+  assert.doesNotMatch(payload, /Broken attempt that should be excluded/);
+});

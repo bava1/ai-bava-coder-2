@@ -8,6 +8,7 @@ import type { ChatSession } from './chat-session.cjs';
 import type { ExecutionPhase } from '../../shared/contracts/desktop-api.cjs';
 import { ChatError, type ImagePart } from '../providers/contract/llm-provider.cjs';
 import { modelContextBytes, modelSpec, selectWorkspaceModel, type AiModel, type ModelSpec } from '../providers/index.cjs';
+import { readWorkspaceOverview } from '../workspace/workspace.cjs';
 
 interface Environment {
   path: string | null;
@@ -68,6 +69,8 @@ export class ProjectChat {
     const { chatId, workspaceId, id } = request;
     await env.verify?.();
     if (active.stopRequested) return { error: 'Generation stopped before the request was accepted.' };
+    const workspaceOverview = env.path ? await readWorkspaceOverview(env.path).catch(() => undefined) : undefined;
+    if (active.stopRequested) return { error: 'Generation stopped before the request was accepted.' };
     const { turn, attempt, material, images, reportOnly, title } = await this.store.serial(async () => {
       const chat = this.store.require(chatId, workspaceId);
       if (chat.turns.some((turn) => turn.attempts.some((attempt) => attempt.id === id))) throw new ChatError('This request was already accepted.');
@@ -114,9 +117,13 @@ export class ProjectChat {
       const ceiling = usingTools && !reportOnly
         ? Math.max(0, limits.contextBytes - Math.min(24 * 1024, Math.floor(budget / 4)))
         : Math.max(0, Math.min(112 * 1024, budget - 2048));
+      const candidates = [
+        ...(workspaceOverview ? [workspaceOverview] : []),
+        ...this.store.sources(turn.text, chatId),
+      ];
       const { material, images, sources, context } = selectedMode === 'demo'
         ? { material: '', images: [], sources: [], context: [] }
-        : prepareInput(turn, chat, original, attachments, this.store.sources(turn.text, chatId), ceiling, reportOnly);
+        : prepareInput(turn, chat, original, attachments, candidates, ceiling, reportOnly);
       if (images.length && !resolvedSpec.vision) throw new ChatError('This model does not accept images. Choose a vision-capable model in Settings or remove the images.');
       const attempt: ChatAttempt = {
         id, messageId: randomUUID(), text: '', status: 'running', mode: selectedMode, model, limits, sources, context,

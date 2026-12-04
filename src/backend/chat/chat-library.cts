@@ -488,31 +488,54 @@ export class ChatLibraryStore {
     const terms = chatWords(query).filter((word) => !commonContextWords.has(word)).slice(0, 24);
     const anchors = new Set((query.match(/[\p{L}\p{N}_-]{3,}/gu) ?? []).filter((word) =>
       /\p{Ll}\p{Lu}|\p{L}\d|\d\p{L}|_/u.test(word)).map((word) => word.toLowerCase()).filter((word) => terms.includes(word)));
-    if (!terms.length) return memory;
     const current = this.chats.get(chatId);
     const seen = new Set([query, ...(current?.turns ?? []).flatMap((turn) =>
       [turn.text, ...turn.attempts.map((attempt) => attempt.text)])].map(normalizeContext));
-    const candidates: (ContextSource & { score: number; at: number })[] = [];
-    for (const chat of this.chats.values()) {
-      if (chat.id === chatId) continue;
-      for (const turn of chat.turns) {
-        const answer = turn.attempts.at(-1);
-        const matches = [turn.text, answer?.status === 'completed' ? answer.text : ''].filter((content) => content.trim() && !seen.has(normalizeContext(content)))
-          .map((content) => contextExcerpt(content, terms, anchors)).filter((match) => match !== undefined);
-        const best = matches.sort((a, b) => b.score - a.score)[0];
-        if (best && !seen.has(normalizeContext(best.text))) candidates.push({
-          ...best, kind: 'history', chatId: chat.id, messageId: turn.id, title: chat.title, at: turn.at,
-        });
+    const history: ContextSource[] = [];
+    if (terms.length) {
+      const candidates: (ContextSource & { score: number; at: number })[] = [];
+      for (const chat of this.chats.values()) {
+        if (chat.id === chatId) continue;
+        for (const turn of chat.turns) {
+          const answer = turn.attempts.at(-1);
+          const matches = [turn.text, answer?.status === 'completed' ? answer.text : ''].filter((content) => content.trim() && !seen.has(normalizeContext(content)))
+            .map((content) => contextExcerpt(content, terms, anchors)).filter((match) => match !== undefined);
+          const best = matches.sort((a, b) => b.score - a.score)[0];
+          if (best && !seen.has(normalizeContext(best.text))) candidates.push({
+            ...best, kind: 'history', chatId: chat.id, messageId: turn.id, title: chat.title, at: turn.at,
+          });
+        }
+      }
+      for (const source of candidates.sort((a, b) => b.score - a.score || b.at - a.at)) {
+        const normalized = normalizeContext(source.text);
+        if (seen.has(normalized)) continue;
+        seen.add(normalized);
+        const { kind, chatId, messageId, title, text } = source;
+        history.push({ kind, chatId, messageId, title, text });
+        if (history.length === 4) break;
       }
     }
-    const history: ContextSource[] = [];
-    for (const source of candidates.sort((a, b) => b.score - a.score || b.at - a.at)) {
-      const normalized = normalizeContext(source.text);
-      if (seen.has(normalized)) continue;
-      seen.add(normalized);
-      const { kind, chatId, messageId, title, text } = source;
-      history.push({ kind, chatId, messageId, title, text });
-      if (history.length === 4) break;
+    if (!history.length && !terms.length) {
+      for (const chat of sorted(this.chats)) {
+        if (chat.id === chatId) continue;
+        const completedTurn = [...chat.turns].reverse().find((turn) => turn.attempts.at(-1)?.status === 'completed');
+        const answer = completedTurn?.attempts.at(-1);
+        if (!completedTurn || !answer) continue;
+        const outcome = (answer.summary?.trim() || answer.text.trim()).slice(0, 280);
+        const parts = [
+          completedTurn.text.trim() ? `Request: ${completedTurn.text.trim().slice(0, 160)}` : '',
+          outcome ? `Outcome: ${outcome}` : '',
+          answer.files && answer.files !== 'not proposed' ? `Files: ${answer.files}` : '',
+          answer.tests && answer.tests !== 'not run' ? `Tests: ${answer.tests}` : '',
+        ].filter(Boolean);
+        const text = parts.join('\n');
+        if (!text) continue;
+        const normalized = normalizeContext(text);
+        if (seen.has(normalized)) continue;
+        seen.add(normalized);
+        history.push({ kind: 'history', chatId: chat.id, messageId: completedTurn.id, title: chat.title, text });
+        if (history.length === 3) break;
+      }
     }
     return [...memory, ...history];
   }
@@ -541,7 +564,9 @@ function relevance(content: string, words: string[]): number {
 
 const commonContextWords = new Set(('the a an and for or of in to is are be this that it what which when where how does do use used with from ' +
   'about using should can need make task project app application agent agents ai system code architecture help create build ' +
+  'hello hi continue next status summary ' +
   'это как что где когда или для из по под над про который нужно сделать задача проект приложение агент агентов система код архитектура ' +
+  'привет дальше далее продолжай продолжим статус итог ' +
   'использовать создать добавить исправить работа описание руководство новый новое').split(' '));
 
 function normalizeContext(text: string): string {

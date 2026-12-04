@@ -191,14 +191,15 @@ export class AgentCore<Model extends string> {
           }
           calls = item.value;
           tracker.metrics.succeeded++;
+          streamRecoveries = 0;
           retryInstruction = '';
         } catch (error) {
           tracker.metrics.errors++;
           const malformed = error instanceof ChatError && ['provider_tool_call', 'provider_output_limit'].includes(error.code ?? '');
           const interrupted = error instanceof ChatError && error.code === 'provider_stream_interrupted';
-          if (!signal.aborted && (malformed || interrupted) && (role.retryMalformedStream || !text) && streamRecoveries < 4 && step < limits.steps) {
+          if (!signal.aborted && (malformed || interrupted) && (role.retryMalformedStream || !text) && streamRecoveries < 6 && step < limits.steps) {
             streamRecoveries++;
-            if (role.retryMalformedStream) event('tool_failed', 'Thinking', error.message + ' Retrying the model response (' + streamRecoveries + '/4).', step);
+            if (role.retryMalformedStream) event('tool_failed', 'Thinking', error.message + ' Retrying the model response (' + streamRecoveries + '/6).', step);
             retryInstruction = error.message +
               ' No tool from that response ran. Continue from the last completed results. Send a complete response and use smaller edit batches if needed.';
             continue;

@@ -584,3 +584,52 @@ test('recognizes destructive edits, renames and refactors as workspace actions',
     assert.equal(taskRequirements(request).needsWrite, false, request);
   }
 });
+
+test('resets stream recovery counter after successful steps and allows up to 6 consecutive recoveries', async () => {
+  const registry = new ToolRegistry();
+  registry.register({ definition: { ...definition, function: { ...definition.function, name: 'read_file' } }, execute: async () => ({ path: 'a.ts', lines: ['ok'] }) });
+  let turn = 0;
+  const agent = new AgentCore({
+    async *streamTools() {
+      turn++;
+      // 3 transient stream errors, then a tool call (resets counter), then 4 more errors, then final answer.
+      if (turn <= 3 || (turn >= 5 && turn <= 8)) {
+        throw new ChatError('Interrupted', 'provider_stream_interrupted');
+      }
+      if (turn === 4) {
+        return [{ id: 'c1', type: 'function', function: { name: 'read_file', arguments: '{}' } }];
+      }
+      yield 'Done after recoveries';
+      return [];
+    },
+  }, { ...agentLimits, readBytes: Number.MAX_SAFE_INTEGER });
+  const answer = await agent.run({
+    id: 'recoveries', model: nvidiaModels[1], prompt: 'Explain a.ts', apiKey: 'synthetic',
+    signal: AbortSignal.timeout(5000),
+    openTools: async () => ({ registry, close() {} }), onDelta() {}, onEvent() {},
+  });
+  assert.equal(answer, 'Done after recoveries');
+});
+
+test('does not terminate unlimited runs when search_text reports readLimitReached', async () => {
+  const registry = new ToolRegistry();
+  registry.register({
+    definition: { ...definition, function: { ...definition.function, name: 'search_text' } },
+    execute: async () => ({ matches: [{ path: 'a.ts', line: 1, text: 'hit' }], readLimitReached: true }),
+  });
+  let step = 0;
+  const agent = new AgentCore({
+    async *streamTools() {
+      step++;
+      if (step === 1) return [{ id: 's1', type: 'function', function: { name: 'search_text', arguments: '{}' } }];
+      yield 'Continued after search_text';
+      return [];
+    },
+  }, { ...agentLimits, readBytes: Number.MAX_SAFE_INTEGER });
+  const answer = await agent.run({
+    id: 'search-limit', model: nvidiaModels[1], prompt: 'Find hit', apiKey: 'synthetic',
+    signal: AbortSignal.timeout(5000),
+    openTools: async () => ({ registry, close() {} }), onDelta() {}, onEvent() {},
+  });
+  assert.equal(answer, 'Continued after search_text');
+});

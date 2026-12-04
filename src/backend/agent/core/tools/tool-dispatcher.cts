@@ -230,7 +230,8 @@ export async function dispatchToolCalls(opts: {
       command || testing || mutation ? { callId: call.id, status: observed,
         ...(typeof data?.exitCode === 'number' && { exitCode: data.exitCode }) } : undefined);
     if (wireArgs !== undefined) replies.set(call.id, content);
-    if (name === 'search_text' && result.ok && isRecord(result.data) && result.data.readLimitReached === true) {
+    if (name === 'search_text' && result.ok && isRecord(result.data) && result.data.readLimitReached === true &&
+        limits.readBytes < Number.MAX_SAFE_INTEGER) {
       state.finishReason = readingLimit;
       break;
     }
