@@ -173,15 +173,16 @@ function normalizeShellSegment(segment: string): string {
 
 export function buildPowerShellScript(rawCommand: string): string {
   const chains = splitShellChains(rawCommand).map(({ op, cmd }) => ({ op, cmd: normalizeShellSegment(cmd) }));
-  const header = '$OutputEncoding = [System.Text.Encoding]::UTF8; try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}; $__exit = 0;';
+  const header = '$OutputEncoding = [System.Text.Encoding]::UTF8; try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}; $__exit = 0; $__failed = 0;';
   const evalExit = '$__exit = if (-not $?) { if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { $LASTEXITCODE } else { 1 } } elseif ($null -ne $LASTEXITCODE -and $LASTEXITCODE -ne 0) { $LASTEXITCODE } else { 0 }';
   const body = chains.map(({ op, cmd }, index) => {
     const run = `$global:LASTEXITCODE = 0; ${cmd}; ${evalExit}`;
-    if (index === 0 || op === ';') return run;
+    if (index === 0) return run;
+    if (op === ';') return `if ($__exit -ne 0 -and $__failed -eq 0) { $__failed = $__exit }; ${run}`;
     if (op === '&&') return `if ($__exit -eq 0) { ${run} }`;
     return `if ($__exit -ne 0) { ${run} }`;
   }).join('; ');
-  return `${header} ${body}; exit $__exit`;
+  return `${header} ${body}; if ($__exit -eq 0 -and $__failed -ne 0) { $__exit = $__failed }; exit $__exit`;
 }
 
 export function shellQuote(arg: string): string {

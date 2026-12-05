@@ -114,11 +114,13 @@ export function installCommandTool(
           !args.some((a) => a === '--version' || a === '-V' || a === '--help' || a === '-h')) ||
         (command === 'powershell' && isPowerShellTestSuite(args));
       const projectCode = !inspectionShell && (projectPython || (command !== 'git' && (plan ? plan.kind !== 'diagnostic' : !version)));
+      const isVerificationScript = /\b(?:build|compile|typecheck|type-check|check|lint)\b/i.test(plan?.scriptName ?? '');
       const verification = !version && !inspectionShell &&
-        (/\b(?:build|compile|typecheck|type-check)\b/i.test(plan?.scriptName ?? '') ? 'build' :
+        (isVerificationScript ? 'build' :
          input.background || /^(?:start|dev)(?:$|[:_-])/.test(plan?.scriptName ?? '') ||
          (!isSuiteCommand && /^(?:node|system_node|python)$/.test(command) && /\.(?:[cm]?js|py)$/i.test(args[0] ?? '')) ? 'application' : undefined);
-      const changesInputs = projectCode && !version && !isSuiteCommand && (!plan || plan.kind === 'dependencies' || plan.kind === 'migration' || plan.kind === 'project');
+      const changesInputs = projectCode && !version && !isSuiteCommand && verification !== 'build' &&
+        (!plan || plan.kind === 'dependencies' || plan.kind === 'migration' || plan.kind === 'project');
       const directScript = (command === 'node' || command === 'system_node')
         ? (!nodeTests && Boolean(args[0]) && !args[0]!.startsWith('-') && /\.(?:js|cjs|mjs)$/i.test(args[0]!))
         : (command === 'python' && Boolean(args[0]) && !args[0]!.startsWith('-') && /\.py$/i.test(args[0]!));

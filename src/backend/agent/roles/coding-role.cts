@@ -1,14 +1,15 @@
 import { ChatError, isRecord } from '../../providers/contract/llm-provider.cjs';
 import { AgentPartialResult, baseInstruction, operationSucceeded, type AgentRole } from './role-contract.cjs';
-import { isConsultation, taskRequirements } from './task-requirements.cjs';
+import { isConsultation, taskProhibitions, taskRequirements } from './task-requirements.cjs';
 
 const codingMarkers = ['TASK_COMPLETE ANSWER', 'TASK_COMPLETE WORKSPACE', 'TASK_INCOMPLETE', 'TASK_BLOCKED'] as const;
 
 export function createCodingRole(prompt: string, codingInstructions: string): AgentRole {
   const { needsWrite, needsTests } = taskRequirements(prompt);
+  const { forbidBuild, forbidApplication } = taskProhibitions(prompt);
   const consultation = isConsultation(prompt);
-  const needsBuild = !consultation && /(?:\b(?:run|verify|check)\b.{0,15}\bbuild\b|(?:запусти|выполни|проверь|проверить).{0,20}сборк)/iu.test(prompt);
-  const needsApplication = !consultation &&
+  const needsBuild = !consultation && !forbidBuild && /(?:\b(?:run|verify|check)\b.{0,15}\bbuild\b|(?:запусти|выполни|проверь|проверить).{0,20}сборк)/iu.test(prompt);
+  const needsApplication = !consultation && !forbidApplication &&
     /(?:\b(?:run|start|launch)\s+(?:(?:the|this|our|local|development)\s+){0,3}(?:app(?:lication)?\b|server\b|[\w./-]+\.(?:[cm]?js|py)\b)|(?:запусти|запустить).{0,25}(?:приложение|сервер))/iu.test(prompt);
   const needsHttp = !consultation && /(?:\b(?:verify|check|test|probe)\b.{0,40}\bhttps?\b|(?:проверь|проверить).{0,40}\bhttps?\b)/iu.test(prompt);
   let applied = false;

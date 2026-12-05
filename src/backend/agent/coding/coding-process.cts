@@ -119,7 +119,29 @@ async function bindJobApi() {
     current: kernel.func('intptr_t __stdcall GetCurrentProcess()'),
     token: advapi.func('int __stdcall OpenProcessToken(intptr_t process, uint32_t rights, void *token)'),
     tokenInfo: advapi.func('int __stdcall GetTokenInformation(uintptr_t token, int kind, void *info, uint32_t size, void *returned)'),
+    setErrorMode: kernel.func('uint32_t __stdcall SetErrorMode(uint32_t mode)'),
   };
+}
+
+const nativeCrashCodes: Record<number, string> = {
+  0x80000003: 'STATUS_BREAKPOINT',
+  0xC0000005: 'STATUS_ACCESS_VIOLATION',
+  0xC00000FD: 'STATUS_STACK_OVERFLOW',
+  0xC0000135: 'STATUS_DLL_NOT_FOUND',
+  0xC0000142: 'STATUS_DLL_INIT_FAILED',
+  0xC0000409: 'STATUS_STACK_BUFFER_OVERRUN',
+  0xE0000008: 'CHROMIUM_OOM_FATAL',
+};
+
+function nativeCrashNote(exitCode: number | null): string | undefined {
+  if (exitCode === null || exitCode === 0) return undefined;
+  const code = exitCode >>> 0;
+  const label = nativeCrashCodes[code];
+  // Restrict heuristic range to Windows NTSTATUS/SEH crash codes and exclude negative libuv/POSIX errnos (0xF0000000+).
+  if (!label && (code < 0x80000000 || code >= 0xF0000000 || code === 0xC000013A)) return undefined;
+  const hex = '0x' + code.toString(16).toUpperCase().padStart(8, '0');
+  const detail = label ? ` (${label})` : '';
+  return `[Native crash: process exited with Windows exception ${hex}${detail}. Avoid blind retries; diagnose environment, directory access, or runtime state.]`;
 }
 let jobApi: ReturnType<typeof bindJobApi> | undefined;
 
@@ -188,22 +210,29 @@ export async function runWorkspaceProcess(spec: WorkspaceProcess, temporary: str
       systemRoot,
       join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0'),
     ].filter((entry, index, list) => Boolean(entry) && list.indexOf(entry) === index);
-    const child = spawn(process.execPath, ['-e', bootstrap], {
-      cwd: spec.cwd, windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-      env: {
-        SystemRoot: systemRoot, WINDIR: systemRoot,
-        SystemDrive: process.env.SystemDrive ?? 'C:',
-        ComSpec: join(systemRoot, 'System32', 'cmd.exe'),
-        PATHEXT: process.env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC;.CPL',
-        OS: process.env.OS ?? 'Windows_NT',
-        PROCESSOR_ARCHITECTURE: process.env.PROCESSOR_ARCHITECTURE ?? 'AMD64',
-        NUMBER_OF_PROCESSORS: process.env.NUMBER_OF_PROCESSORS ?? '4',
-        ...(process.env.PSModulePath && { PSModulePath: process.env.PSModulePath }),
-        Path: searchPath.join(';'),
-        TEMP: scratch, TMP: scratch, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8',
-        ELECTRON_RUN_AS_NODE: '1', ...gitEnvironment, ...developmentEnvironment,
-      },
-    });
+    // Suppress Windows critical/GPF error dialogs for the spawned child tree without altering the host app permanently.
+    const previousErrorMode = api.setErrorMode(0x8003 /* SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX */);
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = spawn(process.execPath, ['-e', bootstrap], {
+        cwd: spec.cwd, windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+        env: {
+          SystemRoot: systemRoot, WINDIR: systemRoot,
+          SystemDrive: process.env.SystemDrive ?? 'C:',
+          ComSpec: join(systemRoot, 'System32', 'cmd.exe'),
+          PATHEXT: process.env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC;.CPL',
+          OS: process.env.OS ?? 'Windows_NT',
+          PROCESSOR_ARCHITECTURE: process.env.PROCESSOR_ARCHITECTURE ?? 'AMD64',
+          NUMBER_OF_PROCESSORS: process.env.NUMBER_OF_PROCESSORS ?? '4',
+          ...(process.env.PSModulePath && { PSModulePath: process.env.PSModulePath }),
+          Path: searchPath.join(';'),
+          TEMP: scratch, TMP: scratch, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8',
+          ELECTRON_RUN_AS_NODE: '1', ...gitEnvironment, ...developmentEnvironment,
+        },
+      });
+    } finally {
+      api.setErrorMode(previousErrorMode);
+    }
     const stdout = { head: Buffer.alloc(0), tail: Buffer.alloc(0), seen: 0 };
     const stderr = { head: Buffer.alloc(0), tail: Buffer.alloc(0), seen: 0 };
     let truncated = false;
@@ -254,9 +283,12 @@ export async function runWorkspaceProcess(spec: WorkspaceProcess, temporary: str
         (error) => { if (error && !endReason) { startError = true; disposeJob(); } });
       const exitCode = await completion;
       if (startError && !endReason) throw new ChatError('Could not start the approved Workspace command. Check that the executable is still available.');
+      const crashNote = !endReason ? nativeCrashNote(exitCode) : undefined;
+      const stderrText = output(stderr);
       return {
         status: endReason ?? (exitCode === 0 ? 'passed' : 'failed'), exitCode, truncated,
-        stdout: output(stdout), stderr: output(stderr),
+        stdout: output(stdout),
+        stderr: crashNote ? (stderrText ? `${stderrText}\n${crashNote}` : crashNote) : stderrText,
       };
     } finally {
       clearTimeout(timer);

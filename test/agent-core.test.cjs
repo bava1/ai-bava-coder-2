@@ -6,6 +6,7 @@ const { ToolRegistry } = require('../dist/backend/agent/core/tool-registry.cjs')
 const { ChatSession } = require('../dist/backend/chat/chat-session.cjs');
 const { ChatError } = require('../dist/backend/providers/contract/llm-provider.cjs');
 const { nvidiaModels } = require('../dist/backend/providers/adapters/nvidia/nvidia-provider.cjs');
+const { buildPowerShellScript } = require('../dist/backend/agent/execution/shell-normalization.cjs');
 
 const call = (name = 'list_directory', id = 'call_a') => ({ id, type: 'function', function: { name, arguments: '{}' } });
 const definition = { type: 'function', function: { name: 'list_directory', description: 'read', parameters: {} } };
@@ -632,4 +633,41 @@ test('does not terminate unlimited runs when search_text reports readLimitReache
     openTools: async () => ({ registry, close() {} }), onDelta() {}, onEvent() {},
   });
   assert.equal(answer, 'Continued after search_text');
+});
+
+test('read-only audit prompts with explicit prohibitions do not require edits, build or app startup', () => {
+  for (const prompt of [
+    'Сделай аудит проекта. Не изменяй файлы, не выполняй сборку и не запускай приложение.',
+    'Audit the codebase in read-only mode. Do not modify any files, do not build, and do not start the server.',
+  ]) {
+    const role = createCodingRole(prompt, 'Coding fixture');
+    assert.deepEqual(role.remainingWork(), [], prompt);
+  }
+});
+
+test('buildPowerShellScript preserves prior non-zero exit codes across semicolon chains', () => {
+  const script = buildPowerShellScript('missing-cmd; Write-Output ok');
+  assert.match(script, /\$__failed = 0/);
+  assert.match(script, /if \(\$__exit -ne 0 -and \$__failed -eq 0\) \{ \$__failed = \$__exit \}/);
+  assert.match(script, /if \(\$__exit -eq 0 -and \$__failed -ne 0\) \{ \$__exit = \$__failed \}; exit \$__exit$/);
+});
+
+test('build and typecheck verification commands do not mark passed tests as outdated', () => {
+  const role = createCodingRole('Update app.ts and run tests and build', 'Coding fixture');
+  role.onToolExecuted({
+    name: 'write_file', mutation: true, testing: false, command: false,
+    input: { path: 'src/app.ts' },
+    result: { ok: true, data: { status: 'applied', files: ['src/app.ts'] } },
+  });
+  role.onToolExecuted({
+    name: 'run_tests', mutation: false, testing: true, command: false,
+    input: {},
+    result: { ok: true, data: { status: 'passed', tests: 'passed' } },
+  });
+  role.onToolExecuted({
+    name: 'run_command', mutation: false, testing: false, command: true,
+    input: { command: 'npm', args: ['run', 'build'] },
+    result: { ok: true, data: { status: 'completed', exitCode: 0, verification: 'build', changesInputs: false } },
+  });
+  assert.deepEqual(role.remainingWork(), []);
 });
