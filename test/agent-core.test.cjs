@@ -671,3 +671,89 @@ test('build and typecheck verification commands do not mark passed tests as outd
   });
   assert.deepEqual(role.remainingWork(), []);
 });
+
+test('aborts intra-response text loops during streaming and handles TASK_BLOCKED with colon after applied changes', async () => {
+  const registry = new ToolRegistry();
+  registry.register({
+    definition: { ...definition, function: { ...definition.function, name: 'write_file', parameters: {} } },
+    async execute() { return { status: 'applied', files: ['src/app.ts'] }; },
+  });
+  let streamedChunks = 0;
+  let abortedDuringStream = false;
+  const requests = [];
+  const core = new AgentCore({
+    async *streamTools(request) {
+      requests.push(request.messages.length);
+      if (requests.length === 1) {
+        return [{ id: 'w1', type: 'function', function: { name: 'write_file', arguments: '{}' } }];
+      }
+      try {
+        for (let i = 0; i < 20; i++) {
+          if (request.signal.aborted) {
+            abortedDuringStream = true;
+            break;
+          }
+          streamedChunks++;
+          yield 'TASK_BLOCKED: electron не найден в PATH\n';
+        }
+      } finally {
+        if (request.signal.aborted) abortedDuringStream = true;
+      }
+      return [];
+    },
+  }, agentLimits);
+  const role = createCodingRole('Update app.ts and run electron', 'Coding fixture');
+  await assert.rejects(
+    core.run({
+      id: 'stream-loop', model: nvidiaModels[1], prompt: 'Update app.ts and run electron', apiKey: 'mock',
+      role, signal: AbortSignal.timeout(5000), onDelta() {}, onEvent() {},
+      openTools: async () => ({ registry, close() {} }),
+    }),
+    (error) => error instanceof AgentPartialResult &&
+      error.code === 'task_blocked' &&
+      /Partially completed/i.test(error.message) &&
+      /electron не найден в PATH/.test(error.summary) &&
+      /src\/app\.ts/.test(error.summary),
+  );
+  assert.equal(abortedDuringStream, true);
+  assert.ok(streamedChunks < 10, `expected stream abort early, got ${streamedChunks} chunks`);
+});
+
+test('stops after 3 identical tool errors without objective progress', async () => {
+  const cmd = { id: 'c1', type: 'function', function: { name: 'run_command', arguments: '{"command":"electron"}' } };
+  const mock = fixture([
+    { calls: [cmd] },
+    { calls: [{ ...cmd, id: 'c2' }] },
+    { calls: [{ ...cmd, id: 'c3' }] },
+    { calls: [{ ...cmd, id: 'c4' }] },
+    { text: 'Stopped after repeated identical error.' },
+  ], {
+    names: ['run_command'],
+    tool: async () => ({ status: 'failed', exitCode: 1, error: 'electron не найден в PATH' }),
+    task: { role: createCodingRole('Run electron', 'Coding fixture') },
+  });
+  await assert.rejects(mock.run(), (error) =>
+    error instanceof AgentPartialResult && /repeated tool calls/i.test(error.message));
+  assert.equal(mock.toolRuns(), 3);
+});
+
+test('stops repeated cached verification checks without workspace changes', async () => {
+  const testCall = (id) => ({ id, type: 'function', function: { name: 'run_tests', arguments: '{}' } });
+  const mock = fixture([
+    { calls: [testCall('t1')] },
+    { calls: [testCall('t2')] },
+    { calls: [testCall('t3')] },
+    { calls: [testCall('t4')] },
+    { text: 'Tests already passed.' },
+  ], {
+    names: ['run_tests'],
+    tool: async () => (mock.toolRuns() === 1
+      ? { tests: 'passed', exitCode: 0 }
+      : { tests: 'passed', reused: true }),
+    task: { role: createCodingRole('Run tests', 'Coding fixture') },
+  });
+  await assert.rejects(mock.run(), (error) =>
+    error instanceof AgentPartialResult && /repeated tool calls/i.test(error.message));
+  assert.equal(mock.toolRuns(), 4);
+  assert.equal(mock.requests.length, 5);
+});

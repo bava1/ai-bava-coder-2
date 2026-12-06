@@ -17,6 +17,7 @@ import { diagnosticText } from './evidence/diagnostics.cjs';
 import { evidenceSummary } from './finalization/evidence-summary.cjs';
 import { runFinalSummary } from './finalization/final-report.cjs';
 import { createExecutionTimer, createMetricsTracker } from './loop/budget.cjs';
+import { detectIntraResponseLoop, normalizeResponseText } from './loop/anti-loop.cjs';
 import { dispatchToolCalls, type ToolDispatchState } from './tools/tool-dispatcher.cjs';
 import type { ToolResult } from './tool-registry.cjs';
 import { contextBytes, type AgentTask, type Evidence } from './types.cjs';
@@ -44,6 +45,9 @@ export class AgentCore<Model extends string> {
       lastInvalidKey: undefined,
       identicalInvalidCalls: 0,
       invalidToolRounds: 0,
+      lastErrorKey: undefined,
+      identicalErrors: 0,
+      reusedOnlyRounds: 0,
       roundsWithoutProgress: 0,
       finishReason: undefined,
     };
@@ -91,6 +95,8 @@ export class AgentCore<Model extends string> {
     const workspaceAvailable = task.workspaceAvailable !== false;
     let streamRecoveries = 0;
     let retryInstruction = '';
+    let lastNormalizedText = '';
+    let repeatedTextRounds = 0;
     const pulse = setInterval(() => event('agent_usage', currentState, ''), 1000);
     pulse.unref();
 
@@ -163,8 +169,10 @@ export class AgentCore<Model extends string> {
         };
         tracker.metrics.requests++;
         const llmStart = performance.now();
+        const streamAbort = new AbortController();
+        const requestSignal = AbortSignal.any([signal, streamAbort.signal]);
         const stream = this.provider.streamTools({
-          apiKey: task.apiKey, model: task.model, messages: requestMessages, signal, tools: definitions, requireComplete: role.requireComplete,
+          apiKey: task.apiKey, model: task.model, messages: requestMessages, signal: requestSignal, tools: definitions, requireComplete: role.requireComplete,
           onUsage: tracker.recordUsage,
           onProgress: ({ toolName, argumentChars, statusText, retry }) => {
             if (retry) tracker.metrics.retries++;
@@ -179,32 +187,46 @@ export class AgentCore<Model extends string> {
           },
         });
         let text = '';
-        let calls: LlmToolCall[];
+        let calls: LlmToolCall[] = [];
+        let loopAbortedStream = false;
         try {
           let item = await stream.next();
           while (!item.done) {
             signal.throwIfAborted();
             if (!text) event('agent_responding', 'Responding', 'Receiving the model response.', step);
             text += item.value;
+            const intraLoop = detectIntraResponseLoop(text);
+            if (intraLoop.looped) {
+              text = intraLoop.cleanText;
+              loopAbortedStream = true;
+              streamAbort.abort(noProgress);
+              break;
+            }
             flushLiveChunk(item.value);
             item = await stream.next();
           }
-          calls = item.value;
+          if (!loopAbortedStream && item.done) calls = item.value;
           tracker.metrics.succeeded++;
           streamRecoveries = 0;
           retryInstruction = '';
         } catch (error) {
-          tracker.metrics.errors++;
-          const malformed = error instanceof ChatError && ['provider_tool_call', 'provider_output_limit'].includes(error.code ?? '');
-          const interrupted = error instanceof ChatError && error.code === 'provider_stream_interrupted';
-          if (!signal.aborted && (malformed || interrupted) && (role.retryMalformedStream || !text) && streamRecoveries < 6 && step < limits.steps) {
-            streamRecoveries++;
-            if (role.retryMalformedStream) event('tool_failed', 'Thinking', error.message + ' Retrying the model response (' + streamRecoveries + '/6).', step);
-            retryInstruction = error.message +
-              ' No tool from that response ran. Continue from the last completed results. Send a complete response and use smaller edit batches if needed.';
-            continue;
+          if (loopAbortedStream || (streamAbort.signal.aborted && !signal.aborted)) {
+            loopAbortedStream = true;
+            calls = [];
+            tracker.metrics.succeeded++;
+          } else {
+            tracker.metrics.errors++;
+            const malformed = error instanceof ChatError && ['provider_tool_call', 'provider_output_limit'].includes(error.code ?? '');
+            const interrupted = error instanceof ChatError && error.code === 'provider_stream_interrupted';
+            if (!signal.aborted && (malformed || interrupted) && (role.retryMalformedStream || !text) && streamRecoveries < 6 && step < limits.steps) {
+              streamRecoveries++;
+              if (role.retryMalformedStream) event('tool_failed', 'Thinking', error.message + ' Retrying the model response (' + streamRecoveries + '/6).', step);
+              retryInstruction = error.message +
+                ' No tool from that response ran. Continue from the last completed results. Send a complete response and use smaller edit batches if needed.';
+              continue;
+            }
+            throw error;
           }
-          throw error;
         } finally {
           tracker.metrics.llmMs += Math.round(performance.now() - llmStart);
           await stream.return([]);
@@ -214,7 +236,7 @@ export class AgentCore<Model extends string> {
           const outcome = role.onNoToolCalls({
             text, evidenceCount: evidence.size, step, maxSteps: limits.steps, workspaceAvailable, localSummary,
           });
-          if (outcome.action === 'complete') {
+          if (outcome.action === 'complete' && !loopAbortedStream) {
             const finalAnswer = outcome.answer ?? text;
             if (!streamedAnswer && finalAnswer) task.onDelta(finalAnswer);
             event('agent_completed', 'Completed', role.completionDetail, step);
@@ -225,12 +247,32 @@ export class AgentCore<Model extends string> {
             const summaryText = outcome.answer ? outcome.answer + '\n\n' + localSummary() : localSummary();
             throw new AgentPartialResult(outcome.partial.message, summaryText, outcome.partial.code);
           }
-          if (outcome.action === 'stop_no_progress') {
+          if (loopAbortedStream || outcome.action === 'stop_no_progress') {
+            if (!evidence.size && !diagnostics.size) {
+              const partialNoEvidence = role.canSkipNoEvidence?.(noProgress);
+              if (partialNoEvidence) throw new AgentPartialResult(partialNoEvidence.message, localSummary(), partialNoEvidence.code);
+              throw noProgress;
+            }
             dispatchState.finishReason ??= noProgress;
             continue;
           }
           if (outcome.action === 'fail') {
             throw outcome.error ?? new ChatError(role.failedMessage);
+          }
+          const normalized = normalizeResponseText(text);
+          if (normalized && normalized === lastNormalizedText) {
+            if (++repeatedTextRounds >= 2) {
+              if (!evidence.size && !diagnostics.size) {
+                const partialNoEvidence = role.canSkipNoEvidence?.(noProgress);
+                if (partialNoEvidence) throw new AgentPartialResult(partialNoEvidence.message, localSummary(), partialNoEvidence.code);
+                throw noProgress;
+              }
+              dispatchState.finishReason ??= noProgress;
+              continue;
+            }
+          } else {
+            lastNormalizedText = normalized;
+            repeatedTextRounds = 0;
           }
           messages.push({ role: 'assistant', content: text });
           messages.push({ role: 'user', content: outcome.userMessage ?? 'Continue.' });
@@ -245,6 +287,10 @@ export class AgentCore<Model extends string> {
           onToolTime: (ms) => { tracker.metrics.toolMs += ms; },
           onEvent: event,
         });
+        if (dispatched.progressed) {
+          lastNormalizedText = '';
+          repeatedTextRounds = 0;
+        }
         retryInstruction = dispatched.retryInstruction;
       }
       throw stepLimit;

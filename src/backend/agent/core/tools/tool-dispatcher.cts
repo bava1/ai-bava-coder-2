@@ -6,6 +6,7 @@ import { callLimit, maxIdenticalInvalidCalls, noProgress, outputLimit, readingLi
 import { activityDetail, diagnosticLabel, diagnosticText, scrubSecret } from '../evidence/diagnostics.cjs';
 import type { Evidence } from '../types.cjs';
 import { callKey, historyArguments } from './call-dedup.cjs';
+import { toolErrorKey } from '../loop/anti-loop.cjs';
 import type { ToolRegistry, ToolResult } from '../tool-registry.cjs';
 
 export interface ToolDispatchState {
@@ -14,6 +15,9 @@ export interface ToolDispatchState {
   lastInvalidKey: string | undefined;
   identicalInvalidCalls: number;
   invalidToolRounds: number;
+  lastErrorKey: string | undefined;
+  identicalErrors: number;
+  reusedOnlyRounds: number;
   roundsWithoutProgress: number;
   finishReason: ChatError | undefined;
 }
@@ -38,7 +42,7 @@ export async function dispatchToolCalls(opts: {
   resumeTimeout: () => void;
   onToolTime: (ms: number) => void;
   onEvent: (type: AgentEventType, state: AgentEvent['state'], detail: string, step?: number, tool?: string, operation?: AgentEvent['operation']) => void;
-}): Promise<{ retryInstruction: string }> {
+}): Promise<{ retryInstruction: string; progressed: boolean }> {
   const {
     calls, text, step, limits, signal, apiKey, registry, role, messages,
     evidence, diagnostics, reusable, invalidCalls, seenResults, state,
@@ -48,7 +52,7 @@ export async function dispatchToolCalls(opts: {
   if (state.callsUsed + calls.length > limits.calls) {
     if (!evidence.size) throw callLimit;
     state.finishReason = callLimit;
-    return { retryInstruction: '' };
+    return { retryInstruction: '', progressed: false };
   }
 
   const resultsBeforeStep = seenResults.size;
@@ -158,9 +162,21 @@ export async function dispatchToolCalls(opts: {
       state.identicalInvalidCalls = 0;
     }
 
+    const isReused = result.ok && isRecord(result.data) && result.data.reused === true;
+    if (!isReused) {
+      if (succeeded) {
+        state.lastErrorKey = undefined;
+        state.identicalErrors = 0;
+      } else {
+        const errKey = toolErrorKey(name, result);
+        state.identicalErrors = state.lastErrorKey === errKey ? state.identicalErrors + 1 : 1;
+        state.lastErrorKey = errKey;
+      }
+    }
+
     if (wireArgs === undefined) malformedNames.add(label);
     signal.throwIfAborted();
-    if (command && result.ok && isRecord(result.data) && result.data.reused) reusedInStep++;
+    if ((command || testing) && result.ok && isRecord(result.data) && result.data.reused) reusedInStep++;
     if (command && result.ok && isRecord(result.data) && !result.data.reused && result.data.projectCode) {
       for (const [readKey, entry] of reusable) {
         if (entry.name !== 'propose_changes' && entry.name !== 'write_file' && entry.name !== 'edit_file' && entry.name !== 'delete_file') {
@@ -249,17 +265,28 @@ export async function dispatchToolCalls(opts: {
     retryInstruction = 'The last response contained invalid JSON arguments for ' +
       [...malformedNames].join(', ') + '. Those calls did not run. Resend only the needed calls with valid JSON objects.';
   }
+  let progressed = false;
   if (seenResults.size > resultsBeforeStep) {
+    progressed = true;
     role.onProgressReset?.();
     state.invalidToolRounds = 0;
+    state.reusedOnlyRounds = 0;
     state.roundsWithoutProgress = 0;
+    if (!state.identicalErrors) state.lastErrorKey = undefined;
   } else if (attemptedCorrection) {
     role.onProgressReset?.();
     if (++state.invalidToolRounds >= 5) state.finishReason ??= noProgress;
+    state.reusedOnlyRounds = 0;
     state.roundsWithoutProgress = 0;
   } else {
     const stalledCounted = !role.requireEvidenceForStall || evidence.size > 0;
-    if (repeatedInvalidInBatch || (stalledCounted && ++state.roundsWithoutProgress >= role.maxStalledRounds)) {
+    if (reusedInStep > 0 && reusedInStep === preparedCalls.length) state.reusedOnlyRounds++;
+    else state.reusedOnlyRounds = 0;
+
+    if (repeatedInvalidInBatch ||
+        state.identicalErrors >= 3 ||
+        (stalledCounted && state.reusedOnlyRounds >= 3) ||
+        (stalledCounted && ++state.roundsWithoutProgress >= role.maxStalledRounds)) {
       state.finishReason ??= noProgress;
     } else if (!retryInstruction) {
       const hint = role.stalledHint?.({ reusedInStep, totalCalls: preparedCalls.length, roundsWithoutProgress: state.roundsWithoutProgress });
@@ -267,5 +294,5 @@ export async function dispatchToolCalls(opts: {
     }
   }
 
-  return { retryInstruction };
+  return { retryInstruction, progressed };
 }

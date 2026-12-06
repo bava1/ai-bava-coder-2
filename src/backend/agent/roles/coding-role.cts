@@ -3,6 +3,7 @@ import { AgentPartialResult, baseInstruction, operationSucceeded, type AgentRole
 import { isConsultation, taskProhibitions, taskRequirements } from './task-requirements.cjs';
 
 const codingMarkers = ['TASK_COMPLETE ANSWER', 'TASK_COMPLETE WORKSPACE', 'TASK_INCOMPLETE', 'TASK_BLOCKED'] as const;
+const markerPrefixPattern = /^(TASK_COMPLETE ANSWER|TASK_COMPLETE WORKSPACE|TASK_INCOMPLETE|TASK_BLOCKED)(?:[ \t]*[:\-][ \t]*|[ \t]*(?:\r?\n|$))/;
 
 export function createCodingRole(prompt: string, codingInstructions: string): AgentRole {
   const { needsWrite, needsTests } = taskRequirements(prompt);
@@ -88,7 +89,7 @@ export function createCodingRole(prompt: string, codingInstructions: string): Ag
             codingMarkers.some((m) => m.startsWith(trimmed) || trimmed.startsWith(m));
           if (couldMatchMarker) return false;
           prefixResolved = true;
-          const match = /^(TASK_COMPLETE ANSWER|TASK_COMPLETE WORKSPACE|TASK_INCOMPLETE|TASK_BLOCKED)[ \t]*(?:\r?\n|$)/.exec(trimmed);
+          const match = markerPrefixPattern.exec(trimmed);
           if (match) {
             if (!canStreamCompletion(match[1]!)) {
               suppressLiveDelta = true;
@@ -165,7 +166,7 @@ export function createCodingRole(prompt: string, codingInstructions: string): Ag
         verificationRequired ||= tests === 'failed';
         if (testing) {
           if (data?.repeatedFailure === true) {
-            if (++repeatedFailures >= 5) {
+            if (++repeatedFailures >= 3) {
               return { finishReason: new ChatError('The same test failure persisted after multiple changes.', 'no_progress') };
             }
           } else {
@@ -195,7 +196,7 @@ export function createCodingRole(prompt: string, codingInstructions: string): Ag
       emptyToolRounds = 0;
     },
     onNoToolCalls({ text, evidenceCount, step, maxSteps, workspaceAvailable }) {
-      const marker = /^(TASK_COMPLETE ANSWER|TASK_COMPLETE WORKSPACE|TASK_INCOMPLETE|TASK_BLOCKED)[ \t]*(?:\r?\n|$)/.exec(text.trimStart());
+      const marker = markerPrefixPattern.exec(text.trimStart());
       const answer = marker ? text.trimStart().slice(marker[0].length).trim() : '';
       const remaining = remainingWork();
       const workspaceWork = applied || checks.size > 0 || remaining.length > 0;
@@ -203,11 +204,16 @@ export function createCodingRole(prompt: string, codingInstructions: string): Ag
       if (blocked || (!workspaceAvailable && (workspaceWork || marker?.[1] === 'TASK_BLOCKED' || marker?.[1] === 'TASK_COMPLETE WORKSPACE'))) {
         const message = !workspaceAvailable
           ? 'Open a Workspace folder to complete this task.'
-          : 'The Coding Agent is blocked by a declined approval or pending recovery.';
-        return { action: 'partial', partial: { message, code: 'task_blocked' } };
+          : applied
+            ? 'Partially completed: changes applied, but verification is blocked.'
+            : 'The Coding Agent is blocked by a declined approval or pending recovery.';
+        return { action: 'partial', partial: { message, code: 'task_blocked' }, ...(answer && { answer }) };
       }
-      if (marker?.[1] === 'TASK_BLOCKED' && answer) {
-        return { action: 'partial', partial: { message: 'The Coding Agent reported a blocker.', code: 'task_blocked' }, answer };
+      if (marker?.[1] === 'TASK_BLOCKED') {
+        const message = applied
+          ? 'Partially completed: changes applied, but verification is blocked.'
+          : 'The Coding Agent reported a blocker.';
+        return { action: 'partial', partial: { message, code: 'task_blocked' }, ...(answer && { answer }) };
       }
       if (answer && verified &&
           ((marker?.[1] === 'TASK_COMPLETE ANSWER' && !workspaceWork) ||
@@ -242,7 +248,10 @@ export function createCodingRole(prompt: string, codingInstructions: string): Ag
     },
     wrapFailure(failure, hasEvidence, isBudgetLimit) {
       if (!(failure instanceof AgentPartialResult) && (hasEvidence || isBudgetLimit)) {
-        return new AgentPartialResult(failure.message, '', blocked ? 'task_blocked' : 'task_incomplete');
+        const message = applied && !blocked && failure.code === 'no_progress'
+          ? 'Partially completed: changes applied, but verification could not complete.'
+          : failure.message;
+        return new AgentPartialResult(message, '', blocked ? 'task_blocked' : 'task_incomplete');
       }
       return undefined;
     },
