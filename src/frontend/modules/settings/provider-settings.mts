@@ -30,6 +30,7 @@ export function setupProviderSettings(
   const modelSearch = input<HTMLInputElement>('model-filter');
   const freeOnly = input<HTMLInputElement>('model-free-only');
   const modelCount = input<HTMLElement>('model-count');
+  const refreshModelsBtn = input<HTMLButtonElement>('refresh-provider-models');
   const modelList = input<HTMLElement>('model-list');
   const providerStatusDot = input('provider-status-dot');
   const selectedProviderTitle = input('selected-provider-title');
@@ -192,6 +193,7 @@ export function setupProviderSettings(
     replaceProviderKeyBtn.textContent = keyStatus.saved ? 'Replace API key' : 'Enter API key';
     replaceProviderKeyBtn.disabled = busy || !active || keyStatus.availability === 'unavailable';
     testProviderKeyBtn.disabled = busy || !active || !keyStatus.saved || keyStatus.availability === 'unavailable';
+    refreshModelsBtn.disabled = testProviderKeyBtn.disabled;
     removeProviderKeyBtn.disabled = busy || !active || !keyStatus.saved;
     removeProviderBtn.disabled = busy || !active || active.builtin;
   }
@@ -397,6 +399,7 @@ export function setupProviderSettings(
 
   replaceProviderKeyBtn.onclick = () => void manageKey(viewedProviderId, () => providersApi.replaceProviderKey(viewedProviderId));
   testProviderKeyBtn.onclick = () => void testConnection(viewedProviderId);
+  refreshModelsBtn.onclick = () => void testConnection(viewedProviderId);
   removeProviderKeyBtn.onclick = () => void manageKey(viewedProviderId, () => providersApi.removeProviderKey(viewedProviderId));
   limitsProviderSelect.onchange = () => {
     if (lastLimitsResult && lastLimitsResult.providerId !== limitsProviderSelect.value) lastLimitsResult = undefined;
@@ -435,6 +438,7 @@ export function setupProviderSettings(
       ...addPanel.controls,
       replaceProviderKeyBtn,
       testProviderKeyBtn,
+      refreshModelsBtn,
       removeProviderKeyBtn,
       limitsProviderSelect,
       checkProviderLimitsBtn,

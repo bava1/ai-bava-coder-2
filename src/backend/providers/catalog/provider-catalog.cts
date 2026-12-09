@@ -155,9 +155,9 @@ export function isBuiltinProviderId(value: unknown): value is BuiltinProviderId 
 
 export function isValidModelId(value: unknown): value is AiModel {
   if (typeof value !== 'string' || value.length < 3 || value.length > 200) return false;
-  const prefixed = /^([a-z][a-z0-9-]{1,31}):([a-zA-Z0-9._:/-]+)$/.exec(value);
+  const prefixed = /^([a-z][a-z0-9-]{1,31}):([a-zA-Z0-9._:/~-]+)$/.exec(value);
   if (prefixed) return isProviderId(prefixed[1]);
-  return /^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._:/-]+$/.test(value);
+  return /^[a-zA-Z0-9._~-]+\/[a-zA-Z0-9._:/~-]+$/.test(value);
 }
 
 export function isAiModel(value: unknown): value is AiModel {

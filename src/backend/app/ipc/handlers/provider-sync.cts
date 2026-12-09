@@ -63,7 +63,7 @@ export async function checkProvidersOnStartup(ctx: AppIpcContext): Promise<void>
   await Promise.allSettled(
     withKeys.map(async (providerId) => {
       if (ctx.isClosing() || ctx.window.isDestroyed() || ctx.providerRefreshes.has(providerId)) return;
-      await syncProviderCatalog(ctx, providerId, 12_000).catch(() => undefined);
+      await syncProviderCatalog(ctx, providerId, 20_000).catch(() => undefined);
       if (!ctx.isClosing() && !ctx.window.isDestroyed()) {
         ctx.sendDesktop('desktop:providers-updated', await ctx.snapshot().catch(() => undefined));
       }
