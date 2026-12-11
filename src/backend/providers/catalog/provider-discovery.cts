@@ -124,11 +124,17 @@ export async function testProviderConnection(
     if (/(?:embed|embedding|rerank|bge-|nv-embed|whisper|tts-|dall-e|imagen|veo-|moderation|text-moderation|realtime)/i.test(rawId) && outputs.length === 0) continue;
 
     const pricing = isRecord(item.pricing) ? item.pricing : undefined;
-    const free = rawId.endsWith(':free') || (Boolean(pricing) && isZeroPrice(pricing?.prompt) && isZeroPrice(pricing?.completion));
+    const free = typeof item.free === 'boolean'
+      ? item.free
+      : rawId.endsWith(':free') || (Boolean(pricing) && isZeroPrice(pricing?.prompt) && isZeroPrice(pricing?.completion));
     const params = Array.isArray(item.supported_parameters) ? item.supported_parameters : undefined;
-    const tools = params ? params.includes('tools') : providerId !== 'openrouter' && !/^(?:o1-mini|o1-preview)$/i.test(rawId);
+    const tools = typeof item.tools === 'boolean'
+      ? item.tools
+      : params ? params.includes('tools') : providerId !== 'openrouter' && !/^(?:o1-mini|o1-preview)$/i.test(rawId);
     const inputs = Array.isArray(arch?.input_modalities) ? arch.input_modalities : [];
-    const vision = inputs.includes('image') || /vl|vision|vlm|pixtral|gemini-|gpt-4o|gpt-4\.1|gpt-4\.5|gpt-5|o3|o4|llama-4/i.test(rawId);
+    const vision = typeof item.vision === 'boolean'
+      ? item.vision
+      : inputs.includes('image') || /vl|vision|vlm|pixtral|gemini-|gpt-4o|gpt-4\.1|gpt-4\.5|gpt-5|o3|o4|llama-4/i.test(rawId);
     const shortId = rawId.replace(/^models\//, '');
     const title = typeof item.display_name === 'string' && item.display_name.trim() ? item.display_name.trim()
       : typeof item.name === 'string' && item.name.trim() ? item.name.trim() : shortId;

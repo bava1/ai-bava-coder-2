@@ -315,7 +315,7 @@ test('ProviderRegistryStore adds preset/custom HTTPS providers, stores encrypted
     /must use HTTPS/,
   );
   await assert.rejects(
-    registry.add({ presetId: 'custom', name: 'Localhost', baseUrl: 'https://localhost:8080/v1' }),
+    registry.add({ presetId: 'custom', name: 'Local mDNS', baseUrl: 'https://printer.local/v1' }),
     /public HTTPS/,
   );
 
@@ -687,4 +687,134 @@ test('queryProviderLimits fetches OpenRouter key quotas and marks unsupported pr
   assert.match(openrouterRes.summary, /38 remaining \(12 \/ 50 used\)/);
   assert.equal(openrouterRes.details[0].label, 'Free daily requests');
   assert.equal(openrouterRes.details[1].value, 'Free tier');
+});
+
+test('normalizeProviderBaseUrl allows loopback HTTP while blocking public HTTP, .local, credentials, query, and hash', () => {
+  const { normalizeProviderBaseUrl, providerPresets } = require('../dist/backend/providers/index.cjs');
+
+  assert.equal(normalizeProviderBaseUrl('http://127.0.0.1:11435/v1'), 'http://127.0.0.1:11435/v1');
+  assert.equal(normalizeProviderBaseUrl('http://localhost:11435/v1/'), 'http://localhost:11435/v1');
+  assert.equal(normalizeProviderBaseUrl('http://[::1]:11435/v1/chat/completions'), 'http://[::1]:11435/v1');
+  assert.equal(normalizeProviderBaseUrl('http://127.0.0.1:11435/v1/models'), 'http://127.0.0.1:11435/v1');
+  assert.equal(normalizeProviderBaseUrl('https://api.openai.com/v1/'), 'https://api.openai.com/v1');
+
+  assert.throws(() => normalizeProviderBaseUrl('http://api.example.com/v1'), /must use HTTPS/);
+  assert.throws(() => normalizeProviderBaseUrl('http://gateway.local:11435/v1'), /must use HTTPS/);
+  assert.throws(() => normalizeProviderBaseUrl('https://gateway.local/v1'), /public HTTPS/);
+  assert.throws(() => normalizeProviderBaseUrl('http://user:pass@127.0.0.1:11435/v1'), /without credentials/);
+  assert.throws(() => normalizeProviderBaseUrl('http://127.0.0.1:11435/v1?token=1'), /without credentials/);
+  assert.throws(() => normalizeProviderBaseUrl('http://127.0.0.1:11435/v1#frag'), /without credentials/);
+
+  const connectorPreset = providerPresets.find((p) => p.id === 'bava-connector');
+  assert.ok(connectorPreset);
+  assert.equal(connectorPreset.name, 'AI Bava Connector');
+  assert.equal(connectorPreset.baseUrl, 'http://127.0.0.1:11435/v1');
+  assert.match(connectorPreset.placeholder, /bava_\.\.\./);
+});
+
+test('AI Bava Connector preset supports loopback discovery with explicit boolean flags, streaming chat, and tool calling', async (t) => {
+  const { ProviderRegistryStore } = require('../dist/backend/providers/registry/provider-registry-store.cjs');
+  const { ProviderCatalogStore } = require('../dist/backend/providers/catalog/provider-catalog-store.cjs');
+  const { testProviderConnection, isValidModelId } = require('../dist/backend/providers/index.cjs');
+
+  const dir = await mkdtemp(join(tmpdir(), 'ai-bava-connector-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const registry = new ProviderRegistryStore(join(dir, 'providers.json'));
+  const connector = await registry.add({ presetId: 'bava-connector' });
+  assert.equal(connector.id, 'bava-connector');
+  assert.equal(connector.name, 'AI Bava Connector');
+  assert.equal(connector.baseUrl, 'http://127.0.0.1:11435/v1');
+  assert.equal(connector.modelsEndpoint, 'http://127.0.0.1:11435/v1/models');
+  assert.equal(connector.endpoint, 'http://127.0.0.1:11435/v1/chat/completions');
+
+  assert.equal(isValidModelId('bava-connector:bava/coder'), true);
+  assert.equal(isValidModelId('bava-connector:openrouter:vendor/model:free'), true);
+
+  let seenModelsAuth = '';
+  const discovery = await testProviderConnection(connector, 'bava_test_token_123', AbortSignal.timeout(5000), async (url, init) => {
+    assert.equal(url, 'http://127.0.0.1:11435/v1/models');
+    seenModelsAuth = init?.headers?.Authorization ?? '';
+    return Response.json({
+      data: [
+        { id: 'bava/coder', free: true, tools: true, vision: true, alias_target: 'openrouter:qwen/qwen3-coder:free' },
+        { id: 'bava/fast', free: true, tools: false, vision: false },
+        { id: 'openrouter:vendor/model:free', free: false, tools: true, vision: false },
+      ],
+    });
+  });
+
+  assert.equal(seenModelsAuth, 'Bearer bava_test_token_123');
+  assert.equal(discovery.total, 3);
+  assert.equal(discovery.freeCount, 2);
+  assert.equal(discovery.toolCount, 2);
+
+  const coder = discovery.models.find((m) => m.id === 'bava-connector:bava/coder');
+  assert.ok(coder && coder.apiModel === 'bava/coder' && coder.free === true && coder.tools === true && coder.vision === true);
+
+  const fast = discovery.models.find((m) => m.id === 'bava-connector:bava/fast');
+  assert.ok(fast && fast.free === true && fast.tools === false && fast.vision === false);
+
+  const overrideFree = discovery.models.find((m) => m.id === 'bava-connector:openrouter:vendor/model:free');
+  assert.ok(overrideFree && overrideFree.free === false && overrideFree.tools === true && overrideFree.vision === false);
+
+  const catalog = new ProviderCatalogStore(join(dir, 'catalog.json'));
+  await catalog.saveProvider('bava-connector', discovery.models, 1000);
+
+  const seenRequests = [];
+  const runtimeProvider = new OpenAiProvider(
+    async (url, options) => {
+      seenRequests.push({ url, auth: options.headers.Authorization, body: JSON.parse(options.body) });
+      if (seenRequests.length === 1) {
+        return new Response(
+          'data: ' + JSON.stringify({ choices: [{ delta: { content: 'Connector stream ok' }, finish_reason: 'stop' }] }) + '\n\ndata: [DONE]\n\n',
+          { headers },
+        );
+      }
+      return new Response(
+        'data: ' + JSON.stringify({
+          choices: [{
+            delta: { tool_calls: [{ index: 0, id: 'call_bava_1', type: 'function', function: { name: 'list_directory', arguments: '{"path":"."}' } }] },
+            finish_reason: 'tool_calls',
+          }],
+        }) + '\n\ndata: [DONE]\n\n',
+        { headers },
+      );
+    },
+    10_000,
+    (id) => catalog.resolve(id),
+    undefined,
+    (id) => registry.get(id),
+  );
+
+  const chunks = [];
+  for await (const delta of runtimeProvider.stream({
+    model: 'bava-connector:bava/coder',
+    messages: [{ role: 'user', content: 'Hello' }],
+    apiKey: 'bava_test_token_123',
+    signal: new AbortController().signal,
+  })) {
+    chunks.push(delta);
+  }
+  assert.equal(chunks.join(''), 'Connector stream ok');
+  assert.equal(seenRequests[0].url, 'http://127.0.0.1:11435/v1/chat/completions');
+  assert.equal(seenRequests[0].auth, 'Bearer bava_test_token_123');
+  assert.equal(seenRequests[0].body.model, 'bava/coder');
+
+  const tools = [{ type: 'function', function: { name: 'list_directory', description: 'List files', parameters: {} } }];
+  const gen = runtimeProvider.streamTools({
+    model: 'bava-connector:bava/coder',
+    messages: [{ role: 'user', content: 'List files' }],
+    apiKey: 'bava_test_token_123',
+    signal: new AbortController().signal,
+    tools,
+  });
+  let toolCalls = [];
+  while (true) {
+    const next = await gen.next();
+    if (next.done) { toolCalls = next.value; break; }
+  }
+  assert.equal(toolCalls.length, 1);
+  assert.equal(toolCalls[0].function.name, 'list_directory');
+  assert.equal(seenRequests[1].body.model, 'bava/coder');
 });

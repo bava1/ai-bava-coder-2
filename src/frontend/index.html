@@ -314,8 +314,8 @@
                   <input id="add-provider-name" type="text" maxlength="40" placeholder="e.g. Google Gemini">
                 </label>
               </div>
-              <label>Base URL (HTTPS OpenAI-compatible)
-                <input id="add-provider-url" type="url" maxlength="300" placeholder="https://generativelanguage.googleapis.com/v1beta/openai">
+              <label>Base URL (OpenAI-compatible HTTPS or local loopback HTTP)
+                <input id="add-provider-url" type="url" maxlength="300" placeholder="https://api.openai.com/v1 or http://127.0.0.1:11435/v1">
               </label>
               <p class="provider-url-hint">Presets prefill the Base URL. Endpoints use <code>/chat/completions</code> and <code>/models</code>.</p>
               <div class="key-actions">

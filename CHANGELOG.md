@@ -1,5 +1,11 @@
 ﻿# История изменений
 
+## 0.4.8 — Поддержка локального AI Bava Connector
+
+- **Локальный loopback HTTP для провайдеров (`provider-catalog.cts`):** в `normalizeProviderBaseUrl` разрешён `http://` для локальных loopback-адресов (`127.0.0.1`, `localhost`, `::1`, `[::1]`) с настраиваемым портом при сохранении строгого требования `https://` для публичных хостов и запрета credentials, query, hash и `.local`.
+- **Пресет AI Bava Connector (`provider-catalog.cts`, `index.html`, `provider-helpers.mts`):** добавлен готовый пресет `AI Bava Connector` (`http://127.0.0.1:11435/v1`) и обновлены подписи поля Base URL в `Settings → AI Providers`.
+- **Приоритет явных флагов моделей (`provider-discovery.cts`):** при загрузке каталога `/v1/models` явные булевы поля `free`, `tools` и `vision` имеют приоритет над эвристиками по имени модели.
+
 ## 0.4.7 — Обновление списка моделей провайдеров
 
 - **Кнопка обновления списка моделей (`index.html`, `provider-settings.mts`):** в панель фильтрации моделей (`Settings → AI Providers`) добавлена кнопка **Refresh Models**, позволяющая в один клик перезагрузить каталог моделей выбранного провайдера.

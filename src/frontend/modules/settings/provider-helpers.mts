@@ -74,7 +74,7 @@ export function setupAddProviderPanel(
     }
     const customOpt = document.createElement('option');
     customOpt.value = 'custom';
-    customOpt.textContent = 'Custom (OpenAI-compatible HTTPS)';
+    customOpt.textContent = 'Custom (OpenAI-compatible HTTPS / localhost HTTP)';
     presetSelect.append(customOpt);
     applyPresetFields();
   }

@@ -22,6 +22,7 @@ export {
 export const providerSlugPattern = /^[a-z][a-z0-9-]{1,31}$/;
 
 export const providerPresets: readonly ProviderPreset[] = [
+  { id: 'bava-connector', name: 'AI Bava Connector', baseUrl: 'http://127.0.0.1:11435/v1', placeholder: 'bava_... (токен из Client Apps Коннектора)' },
   { id: 'gemini', name: 'Google Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', placeholder: 'AIza...' },
   { id: 'openai', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', placeholder: 'sk-...' },
   { id: 'groq', name: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', placeholder: 'gsk_...' },
@@ -50,20 +51,26 @@ export const providers: Record<BuiltinProviderId, ProviderConfig> = {
   },
 };
 
+function isLoopbackHost(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]';
+}
+
 export function normalizeProviderBaseUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
   } catch {
-    throw new ChatError('Enter a valid HTTPS provider Base URL (for example, https://api.openai.com/v1).');
-  }
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash) {
-    throw new ChatError('Provider Base URL must use HTTPS without credentials or query parameters.');
+    throw new ChatError('Enter a valid provider Base URL (for example, https://api.openai.com/v1 or http://127.0.0.1:11435/v1).');
   }
   const host = parsed.hostname.toLowerCase();
-  if (!host || host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.endsWith('.local')) {
-    throw new ChatError('Enter a public HTTPS provider hostname.');
+  const loopback = isLoopbackHost(host);
+  const allowedProtocol = parsed.protocol === 'https:' || (parsed.protocol === 'http:' && loopback);
+  if (!allowedProtocol || parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new ChatError('Provider Base URL must use HTTPS (or local loopback HTTP) without credentials or query parameters.');
+  }
+  if (!host || host.endsWith('.local')) {
+    throw new ChatError('Enter a public HTTPS provider hostname or a local loopback address.');
   }
   let pathname = parsed.pathname.replace(/\/+$/, '');
   pathname = pathname.replace(/\/(?:chat\/completions|models)$/i, '');
